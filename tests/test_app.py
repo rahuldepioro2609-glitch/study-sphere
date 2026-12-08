@@ -1,0 +1,231 @@
+import unittest
+from datetime import date, timedelta
+
+from app import create_app
+from blueprints.dashboard import dashboard_data
+from extensions import db
+from blueprints.marks import category_for
+from models import Mark, StudyPlan, Subject, StickyNote, Task, Topic, User
+
+
+class StudySphereFlowTests(unittest.TestCase):
+    def setUp(self):
+        self.app = create_app({
+            "TESTING": True,
+            "SECRET_KEY": "test-key-not-for-production",
+            "SQLALCHEMY_DATABASE_URI": "sqlite://",
+            "WTF_CSRF_ENABLED": False,
+        })
+        self.client = self.app.test_client()
+        with self.app.app_context():
+            db.drop_all()
+            db.create_all()
+        self.csrf = self._csrf(self.client, "/register")
+        response = self.client.post("/register", data={
+            "csrf_token": self.csrf,
+            "name": "Alex Student",
+            "email": "alex@example.test",
+            "password": "securepass123",
+        })
+        self.assertEqual(response.status_code, 302)
+
+    def tearDown(self):
+        with self.app.app_context():
+            db.session.remove()
+            db.drop_all()
+
+    def _csrf(self, client, path="/dashboard"):
+        response = client.get(path)
+        self.assertIn(response.status_code, (200, 302))
+        with client.session_transaction() as state:
+            return state.get("csrf_token")
+
+    def _post(self, path, data, client=None):
+        client = client or self.client
+        token = self._csrf(client)
+        return client.post(path, data={"csrf_token": token, **data}, follow_redirects=False)
+
+    def _get_ids(self):
+        with self.app.app_context():
+            subject = Subject.query.filter_by(name="Algorithms").first()
+            topic = Topic.query.filter_by(title="Graph traversal").first()
+            mark = Mark.query.filter_by(topic_name="Graph traversal").first()
+            plan = StudyPlan.query.filter_by(title="Practice graphs").first()
+            note = StickyNote.query.filter_by(title="Remember").first()
+            task = Task.query.filter_by(title="Solve exercises").first()
+            return subject.id, topic.id, mark.id, plan.id, note.id, task.id
+
+    def test_authenticated_pages_crud_reports_and_user_isolation(self):
+        page_paths = [
+            "/", "/dashboard", "/marks/", "/planner/", "/syllabus/", "/focus/",
+            "/notes/", "/analytics/", "/reports/", "/profile",
+        ]
+        for path in page_paths:
+            response = self.client.get(path)
+            self.assertEqual(response.status_code, 200, path)
+
+        self.assertEqual(self._post("/syllabus/subjects/add", {
+            "name": "Algorithms", "code": "CS303", "color": "#6366f1",
+            "target_percentage": "80",
+        }).status_code, 302)
+        with self.app.app_context():
+            user_id = User.query.filter_by(email="alex@example.test").first().id
+            self.assertEqual(dashboard_data(user_id)["subjects"], 1)
+        with self.app.app_context():
+            subject_id = Subject.query.filter_by(name="Algorithms").first().id
+        self.assertEqual(self._post("/syllabus/topics/add", {
+            "subject_id": str(subject_id), "chapter_name": "Graphs",
+            "title": "Graph traversal", "status": "Pending",
+            "deadline": (date.today() + timedelta(days=5)).isoformat(),
+        }).status_code, 302)
+        with self.app.app_context():
+            topic_id = Topic.query.filter_by(title="Graph traversal").first().id
+        self.assertEqual(self._post("/marks/", {
+            "subject_id": str(subject_id), "topic_name": "Graph traversal",
+            "max_marks": "100", "obtained_marks": "35",
+            "exam_date": date.today().isoformat(),
+        }).status_code, 302)
+        self.assertEqual(self._post("/planner/add", {
+            "title": "Practice graphs", "subject_id": str(subject_id), "topic_id": str(topic_id),
+            "scheduled_date": date.today().isoformat(), "start_time": "17:00",
+            "duration_hours": "1", "priority": "High", "plan_type": "Daily",
+        }).status_code, 302)
+        self.assertEqual(self._post("/planner/add", {
+            "title": "Reschedulable session", "subject_id": str(subject_id), "topic_id": str(topic_id),
+            "scheduled_date": date.today().isoformat(), "start_time": "19:00",
+            "duration_hours": "1", "priority": "Medium", "plan_type": "Daily",
+        }).status_code, 302)
+        self.assertEqual(self._post("/notes/notes/add", {
+            "title": "Remember", "content": "Review BFS and DFS", "color": "#fef3c7",
+        }).status_code, 302)
+        self.assertEqual(self._post("/notes/tasks/add", {
+            "title": "Solve exercises", "priority": "High", "due_date": date.today().isoformat(),
+        }).status_code, 302)
+
+        subject_id, topic_id, mark_id, plan_id, note_id, task_id = self._get_ids()
+        with self.app.app_context():
+            reschedule_id = StudyPlan.query.filter_by(title="Reschedulable session").first().id
+        self.assertEqual(self._post("/syllabus/subjects/add", {
+            "name": "Temporary subject", "code": "TMP", "color": "#10b981",
+            "target_percentage": "70",
+        }).status_code, 302)
+        with self.app.app_context():
+            temporary_subject_id = Subject.query.filter_by(name="Temporary subject").first().id
+        self.assertEqual(self._post("/syllabus/topics/add", {
+            "subject_id": str(temporary_subject_id), "chapter_name": "Temporary chapter",
+            "title": "Temporary topic", "status": "Pending", "deadline": "",
+        }).status_code, 302)
+        self.assertEqual(self._post("/marks/", {
+            "subject_id": str(temporary_subject_id), "topic_name": "Temporary topic",
+            "max_marks": "10", "obtained_marks": "7", "exam_date": date.today().isoformat(),
+        }).status_code, 302)
+        self.assertEqual(self._post(f"/syllabus/subjects/{temporary_subject_id}/delete", {}).status_code, 302)
+        with self.app.app_context():
+            self.assertIsNone(Subject.query.filter_by(id=temporary_subject_id).first())
+            self.assertIsNone(Topic.query.filter_by(title="Temporary topic").first())
+            self.assertIsNone(Mark.query.filter_by(topic_name="Temporary topic").first())
+        for path, data in [
+            (f"/syllabus/topics/{topic_id}/edit", {
+                "subject_id": str(subject_id), "chapter_name": "Graphs",
+                "title": "Graph traversal", "status": "In Progress", "deadline": "",
+            }),
+            (f"/syllabus/subjects/{subject_id}/edit", {
+                "name": "Algorithms & Data Structures", "code": "CS303",
+                "color": "#10b981", "target_percentage": "82",
+            }),
+            (f"/marks/{mark_id}/edit", {
+                "subject_id": str(subject_id), "topic_name": "Graph traversal",
+                "max_marks": "100", "obtained_marks": "45",
+                "exam_date": date.today().isoformat(),
+            }),
+            (f"/planner/{plan_id}/edit", {
+                "title": "Practice graphs", "subject_id": str(subject_id), "topic_id": str(topic_id),
+                "scheduled_date": date.today().isoformat(), "start_time": "18:00",
+                "duration_hours": "1.5", "priority": "Medium", "plan_type": "Weekly",
+            }),
+            (f"/notes/notes/{note_id}/edit", {
+                "title": "Remember", "content": "Review graph algorithms", "color": "#dbeafe",
+            }),
+            (f"/notes/tasks/{task_id}/edit", {
+                "title": "Solve graph exercises", "priority": "Medium", "due_date": "",
+            }),
+        ]:
+            self.assertEqual(self._post(path, data).status_code, 302, path)
+
+        for path, data in [
+            (f"/planner/{plan_id}/complete", {}),
+            (f"/planner/{reschedule_id}/reschedule", {"scheduled_date": (date.today()+timedelta(days=2)).isoformat()}),
+            (f"/notes/tasks/{task_id}/toggle", {}),
+            ("/profile", {
+                "name": "Alex Student", "course": "B.Tech CS", "semester": "Semester 5",
+                "daily_study_goal_hours": "3.5", "daily_focus_goal_mins": "90",
+            }),
+            ("/planner/generate", {}),
+        ]:
+            response = self._post(path, data)
+            self.assertEqual(response.status_code, 302, path)
+
+        with self.app.app_context():
+            self.assertEqual(Mark.query.first().category, "Average")
+        focus_response = self._post("/focus/complete", {
+            "mode": "Pomodoro", "duration_minutes": "25", "subject_id": str(subject_id),
+        })
+        self.assertEqual(focus_response.status_code, 200)
+        self.assertEqual(focus_response.json["success"], True)
+        self.assertEqual(self.client.get("/focus/").status_code, 200)
+        self.assertEqual(self.client.get("/analytics/").status_code, 200)
+        for report in ("academic", "weak-topics", "monthly", "weekly", "syllabus"):
+            pdf = self.client.get(f"/reports/{report}.pdf")
+            self.assertEqual(pdf.status_code, 200, report)
+            self.assertEqual(pdf.mimetype, "application/pdf")
+            self.assertTrue(pdf.data.startswith(b"%PDF"))
+
+        # A second account cannot read or mutate the first account's records.
+        other_client = self.app.test_client()
+        token = self._csrf(other_client, "/register")
+        self.assertEqual(other_client.post("/register", data={
+            "csrf_token": token, "name": "Other User",
+            "email": "other@example.test", "password": "securepass456",
+        }).status_code, 302)
+        unauthorized = self._post(f"/syllabus/subjects/{subject_id}/edit", {
+            "name": "Hijacked subject", "code": "X", "color": "#6366f1",
+            "target_percentage": "50",
+        }, client=other_client)
+        self.assertEqual(unauthorized.status_code, 404)
+        unauthorized = self._post(f"/marks/{mark_id}/delete", {}, client=other_client)
+        self.assertEqual(unauthorized.status_code, 404)
+
+        for path in [
+            f"/planner/{plan_id}/delete", f"/planner/{reschedule_id}/delete",
+            f"/notes/notes/{note_id}/delete", f"/notes/tasks/{task_id}/delete",
+            f"/marks/{mark_id}/delete", f"/syllabus/topics/{topic_id}/delete",
+        ]:
+            self.assertEqual(self._post(path, {}).status_code, 302, path)
+
+    def test_csrf_required_for_mutations(self):
+        response = self.client.post("/notes/tasks/add", data={"title": "No token"})
+        self.assertEqual(response.status_code, 400)
+
+    def test_score_classification_boundaries(self):
+        self.assertEqual(category_for(0), "Weak")
+        self.assertEqual(category_for(40), "Weak")
+        self.assertEqual(category_for(41), "Average")
+        self.assertEqual(category_for(70), "Average")
+        self.assertEqual(category_for(71), "Strong")
+        self.assertEqual(category_for(100), "Strong")
+
+    def test_login_logout_and_protected_redirect(self):
+        other = self.app.test_client()
+        self.assertEqual(other.get("/dashboard").status_code, 302)
+        token = self._csrf(other, "/login?next=https://example.invalid")
+        login = other.post("/login?next=https://example.invalid", data={
+            "csrf_token": token, "email": "alex@example.test", "password": "securepass123",
+        })
+        self.assertEqual(login.status_code, 302)
+        self.assertEqual(login.headers["Location"], "/dashboard")
+        self.assertEqual(other.get("/dashboard").status_code, 200)
+        self.assertEqual(self._post("/logout", {}, client=other).status_code, 302)
+
+
+if __name__ == "__main__":
+    unittest.main()

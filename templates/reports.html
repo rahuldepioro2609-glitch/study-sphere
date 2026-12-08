@@ -1,0 +1,7 @@
+{% extends "base.html" %}
+{% block title %}Reports{% endblock %}{% block breadcrumb %}Reports{% endblock %}
+{% block content %}
+<div class="page-heading"><div><div class="eyebrow">A CLEARER VIEW OF YOUR PROGRESS</div><h1>Your study reports</h1><p>Download a personal snapshot with your records, trends and progress visuals.</p></div></div>
+<div class="report-grid">{% for key, title in reports.items() %}<article class="panel report-card"><div class="report-icon">▤</div><div class="report-type">PDF REPORT</div><h2>{{ title }}</h2><p>{% if key == 'academic' %}Your marks, academic summary, chart and personalized study guidance.{% elif key == 'weak-topics' %}Results needing extra attention and next-step revision suggestions.{% elif key == 'monthly' %}Your last 30 days of planned study and completed focus sessions.{% elif key == 'weekly' %}A short look at the past week of sessions and focused time.{% else %}Topic completion, deadlines and subject-wise syllabus status.{% endif %}</p><a class="btn-outline" href="{{ url_for('reports.download', report_type=key) }}">Download PDF <span>↓</span></a></article>{% endfor %}</div>
+<article class="panel report-note"><span class="feature-icon purple">✦</span><div><b>Reports are personal to your account</b><p>Only your StudySphere records are included. Empty sections are clearly shown when you haven't added data yet.</p></div></article>
+{% endblock %}

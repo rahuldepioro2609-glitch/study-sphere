@@ -1,0 +1,199 @@
+(() => {
+  const savedTheme = localStorage.getItem("studysphere-theme");
+  if (savedTheme === "dark") document.documentElement.dataset.theme = "dark";
+  const themeToggle = document.getElementById("themeToggle");
+  themeToggle?.addEventListener("click", () => {
+    const next = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
+    document.documentElement.dataset.theme = next;
+    localStorage.setItem("studysphere-theme", next);
+  });
+  document.getElementById("menuToggle")?.addEventListener("click", () => {
+    document.getElementById("sidebar")?.classList.toggle("open");
+  });
+  document.querySelectorAll(".flash").forEach((item) => {
+    window.setTimeout(() => item.classList.add("flash-out"), 5500);
+  });
+})();
+
+function chartTextColor() {
+  return document.documentElement.dataset.theme === "dark" ? "#a8b2ca" : "#7c8499";
+}
+
+function chartGridColor() {
+  return document.documentElement.dataset.theme === "dark" ? "rgba(148,163,184,.13)" : "rgba(148,163,184,.17)";
+}
+
+function makeLineChart(id, labels, values, label, color, max) {
+  const canvas = document.getElementById(id);
+  if (!canvas || typeof Chart === "undefined") return;
+  new Chart(canvas, {
+    type: "line",
+    data: { labels, datasets: [{ label, data: values, borderColor: color, backgroundColor: `${color}18`, fill: true, tension: .38, borderWidth: 2.5, pointRadius: 3, pointBackgroundColor: color }] },
+    options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { x: { grid: { display: false }, ticks: { color: chartTextColor() } }, y: { beginAtZero: true, max, grid: { color: chartGridColor() }, ticks: { color: chartTextColor(), maxTicksLimit: 5 } } } }
+  });
+}
+
+function makeBarChart(id, labels, values, color, max) {
+  const canvas = document.getElementById(id);
+  if (!canvas || typeof Chart === "undefined") return;
+  new Chart(canvas, {
+    type: "bar",
+    data: { labels, datasets: [{ data: values, backgroundColor: `${color}c8`, borderRadius: 7, maxBarThickness: 38 }] },
+    options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { x: { grid: { display: false }, ticks: { color: chartTextColor(), maxRotation: 35, minRotation: 0 } }, y: { beginAtZero: true, max, grid: { color: chartGridColor() }, ticks: { color: chartTextColor(), maxTicksLimit: 5 } } } }
+  });
+}
+
+function makeDoughnutChart(id, values, labels, colors) {
+  const canvas = document.getElementById(id);
+  if (!canvas || typeof Chart === "undefined") return;
+  new Chart(canvas, {
+    type: "doughnut",
+    data: { labels, datasets: [{ data: values, backgroundColor: colors, borderWidth: 0, hoverOffset: 4 }] },
+    options: { responsive: true, maintainAspectRatio: false, cutout: "72%", plugins: { legend: { position: "bottom", labels: { color: chartTextColor(), usePointStyle: true, padding: 18 } } } }
+  });
+}
+
+function initFocusTimer(config) {
+  const display = document.getElementById("timerDisplay");
+  if (!display) return;
+  const modeSelect = document.getElementById("focusMode");
+  const customWrap = document.getElementById("customMinutesWrap");
+  const customMinutes = document.getElementById("customMinutes");
+  const start = document.getElementById("timerStart");
+  const pause = document.getElementById("timerPause");
+  const resume = document.getElementById("timerResume");
+  const reset = document.getElementById("timerReset");
+  const caption = document.getElementById("timerCaption");
+  const message = document.getElementById("timerMessage");
+  const tree = document.getElementById("focusTree");
+  let interval = null;
+  let remaining = 25 * 60;
+  let total = remaining;
+  let running = false;
+  let activeMode = "Pomodoro";
+  let isBreak = false;
+
+  const selectedMinutes = () => modeSelect.value === "Pomodoro" ? 25 : modeSelect.value === "Deep Focus" ? 50 : Number(customMinutes.value);
+  const render = () => {
+    display.textContent = `${String(Math.floor(remaining / 60)).padStart(2, "0")}:${String(remaining % 60).padStart(2, "0")}`;
+    const stage = total > 0 ? Math.min(4, Math.floor(((total - remaining) / total) * 4)) : 0;
+    tree.dataset.stage = running ? String(stage) : "0";
+  };
+  const idle = () => {
+    clearInterval(interval);
+    interval = null;
+    running = false;
+    start.hidden = false;
+    pause.hidden = true;
+    resume.hidden = true;
+    reset.hidden = true;
+  };
+  const setMessage = (text, error = false) => {
+    message.textContent = text;
+    message.classList.toggle("error-text", error);
+  };
+  const finish = async () => {
+    idle();
+    remaining = 0;
+    render();
+    if (isBreak) {
+      caption.textContent = "Break complete. Ready to focus again?";
+      tree.dataset.stage = "0";
+      setMessage("Nice reset. Your focus timer is ready when you are.");
+      return;
+    }
+    caption.textContent = "Session complete — you grew a tree!";
+    tree.dataset.stage = "4";
+    setMessage("Saving your session…");
+    const form = new URLSearchParams({
+      mode: activeMode,
+      duration_minutes: String(total / 60),
+      subject_id: document.getElementById("focusSubject").value
+    });
+    try {
+      const response = await fetch(config.completeUrl, {
+        method: "POST",
+        headers: { "Content-Type": "application/x-www-form-urlencoded", "X-CSRF-Token": config.csrf },
+        body: form
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Could not save your session.");
+      document.getElementById("focusMinutes").textContent = data.focus_today;
+      document.getElementById("focusGoalBar").style.width = `${Math.min(100, data.focus_today * 100 / config.goal)}%`;
+      setMessage("Session saved to your focus forest.");
+    } catch (error) {
+      setMessage(error.message || "Could not save your session.", true);
+    }
+  };
+  const begin = (breakSession = false) => {
+    if (running) return;
+    isBreak = breakSession;
+    activeMode = modeSelect.value;
+    const minutes = breakSession ? 5 : selectedMinutes();
+    if (!Number.isInteger(minutes) || minutes < 1 || minutes > 240) {
+      setMessage("Choose a timer between 1 and 240 minutes.", true);
+      return;
+    }
+    total = minutes * 60;
+    remaining = total;
+    running = true;
+    start.hidden = true;
+    pause.hidden = false;
+    resume.hidden = true;
+    reset.hidden = false;
+    caption.textContent = breakSession ? "Take a breath. This time is yours." : `${activeMode} · Keep your attention here.`;
+    setMessage("");
+    render();
+    interval = window.setInterval(() => {
+      remaining -= 1;
+      render();
+      if (remaining <= 0) void finish();
+    }, 1000);
+  };
+  modeSelect.addEventListener("change", () => {
+    customWrap.hidden = modeSelect.value !== "Custom";
+    if (!running) {
+      remaining = selectedMinutes() * 60;
+      total = remaining;
+      render();
+    }
+  });
+  customMinutes.addEventListener("input", () => {
+    if (!running && modeSelect.value === "Custom") {
+      remaining = selectedMinutes() * 60;
+      total = remaining;
+      render();
+    }
+  });
+  start.addEventListener("click", () => begin());
+  document.getElementById("breakStart").addEventListener("click", () => begin(true));
+  pause.addEventListener("click", () => {
+    clearInterval(interval);
+    running = false;
+    pause.hidden = true;
+    resume.hidden = false;
+    caption.textContent = "Paused. Your progress is saved here.";
+    tree.dataset.stage = "0";
+  });
+  resume.addEventListener("click", () => {
+    running = true;
+    resume.hidden = true;
+    pause.hidden = false;
+    interval = window.setInterval(() => {
+      remaining -= 1;
+      render();
+      if (remaining <= 0) void finish();
+    }, 1000);
+  });
+  reset.addEventListener("click", () => {
+    idle();
+    remaining = selectedMinutes() * 60;
+    total = remaining;
+    isBreak = false;
+    caption.textContent = "A focused session is waiting for you.";
+    tree.dataset.stage = "0";
+    setMessage("");
+    render();
+  });
+  render();
+}

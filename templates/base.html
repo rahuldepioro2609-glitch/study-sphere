@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="csrf-token" content="{{ csrf_token() }}">
+  <title>{% block title %}StudySphere{% endblock %} · StudySphere</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@500;600;700;800&display=swap" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="{{ url_for('static', filename='css/app.css') }}" rel="stylesheet">
+  {% block head %}{% endblock %}
+</head>
+<body>
+{% if current_user.is_authenticated %}
+<div class="app-shell">
+  <aside class="sidebar" id="sidebar">
+    <a class="brand" href="{{ url_for('dashboard.index') }}"><span class="brand-mark">S</span><span>Study<span class="brand-accent">Sphere</span><small>Plan · Learn · Grow</small></span></a>
+    <div class="side-caption">Workspace</div>
+    <nav class="side-nav">
+      <a class="{{ 'active' if request.endpoint == 'dashboard.index' }}" href="{{ url_for('dashboard.index') }}"><span>⌂</span>Dashboard</a>
+      <a class="{{ 'active' if request.endpoint == 'marks.index' }}" href="{{ url_for('marks.index') }}"><span>▤</span>My Performance</a>
+      <a class="{{ 'active' if request.endpoint and request.endpoint.startswith('planner.') }}" href="{{ url_for('planner.index') }}"><span>◷</span>Study Planner</a>
+      <a class="{{ 'active' if request.endpoint and request.endpoint.startswith('focus.') }}" href="{{ url_for('focus.index') }}"><span>♧</span>Focus Mode</a>
+      <a class="{{ 'active' if request.endpoint and request.endpoint.startswith('notes.') }}" href="{{ url_for('notes.index') }}"><span>▧</span>Notes & To-Do</a>
+      <a class="{{ 'active' if request.endpoint and request.endpoint.startswith('syllabus.') }}" href="{{ url_for('syllabus.index') }}"><span>▦</span>Syllabus</a>
+      <a class="{{ 'active' if request.endpoint and request.endpoint.startswith('analytics.') }}" href="{{ url_for('analytics.index') }}"><span>⌁</span>Analytics</a>
+      <a class="{{ 'active' if request.endpoint and request.endpoint.startswith('reports.') }}" href="{{ url_for('reports.index') }}"><span>▤</span>Reports</a>
+    </nav>
+    <div class="side-bottom">
+      <a class="{{ 'active' if request.endpoint == 'auth.profile' }}" href="{{ url_for('auth.profile') }}"><span>◎</span>Profile</a>
+      <form method="post" action="{{ url_for('auth.logout') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="side-link"><span>↪</span>Logout</button></form>
+      <div class="side-user"><div class="avatar">{{ current_user.name[:1]|upper }}</div><div><b>{{ current_user.name }}</b><small>{{ current_user.course }}</small></div></div>
+    </div>
+  </aside>
+  <main class="main-area">
+    <header class="topbar"><button class="mobile-menu" id="menuToggle" aria-label="Toggle navigation">☰</button><div class="crumb">Workspace <span>/</span> {% block breadcrumb %}Dashboard{% endblock %}</div><div class="top-actions"><span class="today-label">{{ current_user.semester }}</span><button class="theme-toggle" id="themeToggle" aria-label="Toggle color theme">◐</button><a class="top-avatar" href="{{ url_for('auth.profile') }}">{{ current_user.name[:1]|upper }}</a></div></header>
+    <section class="page-content">
+      {% with messages = get_flashed_messages(with_categories=true) %}{% if messages %}<div class="flash-stack">{% for category, message in messages %}<div class="flash {{ category }}">{{ message }}<button type="button" class="flash-close" onclick="this.parentElement.remove()">×</button></div>{% endfor %}</div>{% endif %}{% endwith %}
+      {% block content %}{% endblock %}
+      <footer class="footer">© {{ current_year }} StudySphere <span>Small steps, brighter futures.</span></footer>
+    </section>
+  </main>
+</div>
+{% else %}
+<div class="public-shell">
+  {% with messages = get_flashed_messages(with_categories=true) %}{% if messages %}<div class="public-flashes">{% for category, message in messages %}<div class="flash {{ category }}">{{ message }}</div>{% endfor %}</div>{% endif %}{% endwith %}
+  {% block public_content %}{% endblock %}
+</div>
+{% endif %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+<script src="{{ url_for('static', filename='js/app.js') }}"></script>
+{% block scripts %}{% endblock %}
+</body>
+</html>

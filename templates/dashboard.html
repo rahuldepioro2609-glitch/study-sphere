@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% block title %}Dashboard{% endblock %}
+{% block breadcrumb %}Dashboard{% endblock %}
+{% block content %}
+<div class="page-heading"><div><div class="eyebrow">YOUR LEARNING, IN ONE PLACE</div><h1>Welcome back, {{ current_user.name.split()[0] }} <span class="wave">✦</span></h1><p>Keep going — you're building something great.</p></div><a class="btn-primary" href="{{ url_for('planner.index') }}">Plan your study <span>→</span></a></div>
+<div class="kpi-grid">
+  <article class="kpi-card"><div class="kpi-icon purple">▦</div><span>Total subjects</span><strong>{{ data.subjects }}</strong><small>In your learning plan</small><div class="kpi-spark purple-line">↗</div></article>
+  <article class="kpi-card"><div class="kpi-icon orange">◉</div><span>Overall marks</span><strong>{{ data.average }}<i>%</i></strong><small>Across {{ data.mark_count }} recorded results</small><div class="kpi-spark orange-line">↗</div></article>
+  <article class="kpi-card"><div class="kpi-icon green">✓</div><span>Completed topics</span><strong>{{ data.completed }}</strong><small>Keep that momentum</small><div class="kpi-spark green-line">✦</div></article>
+  <article class="kpi-card"><div class="kpi-icon red">◷</div><span>Pending topics</span><strong>{{ data.pending }}</strong><small>One step at a time</small><div class="kpi-spark red-line">→</div></article>
+</div>
+<div class="dashboard-grid">
+  <article class="panel productivity-panel"><div class="panel-heading"><div><h2>Weekly productivity</h2><p>Your focused study hours over the last 7 days</p></div><span class="pill pale-green">{{ data.focus_today }}h today</span></div><div class="chart-wrap"><canvas id="productivityChart"></canvas></div></article>
+  <article class="panel streak-panel"><div class="panel-heading"><div><h2>Your streak</h2><p>Consistency makes progress</p></div><span class="streak-flame">✦</span></div><div class="streak-number">{{ current_user.streak_count }} <small>days</small></div><div class="streak-track"><span style="width:{{ [current_user.streak_count * 8, 100]|min }}%"></span></div><div class="muted-small">Daily focus goal: {{ current_user.daily_focus_goal_mins }} min</div><a class="small-link" href="{{ url_for('focus.index') }}">Grow your streak →</a></article>
+  <article class="panel schedule-panel"><div class="panel-heading"><div><h2>Today's schedule</h2><p>{{ data.schedule|length }} planned sessions</p></div><a class="small-link" href="{{ url_for('planner.index', period='Daily') }}">View all →</a></div>
+    {% if data.schedule %}<div class="schedule-list">{% for item in data.schedule %}<div class="schedule-item"><span class="schedule-mark">{{ loop.index }}</span><div class="schedule-copy"><b>{{ item.title }}</b><small>{{ item.subject_name }} · {{ item.duration_hours }}h</small></div><span class="badge-priority {{ item.priority|lower }}">{{ item.priority }}</span></div>{% endfor %}</div>{% else %}<div class="empty-state compact"><span>◷</span><b>Your day is open</b><small>Add a session to create your schedule.</small><a class="small-link" href="{{ url_for('planner.index') }}">Add study session →</a></div>{% endif %}
+  </article>
+  <article class="panel tasks-panel"><div class="panel-heading"><div><h2>Today's tasks</h2><p>{{ data.tasks|length }} still to do</p></div><a class="small-link" href="{{ url_for('notes.index') }}">Manage →</a></div>
+    {% if data.tasks %}<div class="task-list">{% for task in data.tasks %}<div class="task-row"><form method="post" action="{{ url_for('notes.toggle_task', task_id=task.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="check-circle" aria-label="Complete task"></button></form><span>{{ task.title }}</span><span class="badge-priority {{ task.priority|lower }}">{{ task.priority }}</span></div>{% endfor %}</div>{% else %}<div class="empty-state compact"><span>✓</span><b>All caught up</b><small>Add a task whenever something comes up.</small><a class="small-link" href="{{ url_for('notes.index') }}">Add a task →</a></div>{% endif %}
+  </article>
+  <article class="panel recent-panel"><div class="panel-heading"><div><h2>Recent performance</h2><p>Latest results across your subjects</p></div><a class="small-link" href="{{ url_for('marks.index') }}">All results →</a></div>
+    {% if data.recent %}<div class="recent-list">{% for mark in data.recent %}<div class="recent-row"><span class="recent-subject" style="--subject-color:{{ mark.subject_color }}">{{ mark.subject_name[:1] }}</span><div class="recent-info"><b>{{ mark.topic_name }}</b><small>{{ mark.subject_name }} · {{ mark.exam_date.strftime('%b %d') }}</small></div><strong>{{ mark.percentage }}%</strong><span class="status-dot {{ mark.category|lower }}">{{ mark.category }}</span></div>{% endfor %}</div>{% else %}<div class="empty-state compact"><span>◉</span><b>Your progress starts here</b><small>Record an exam result to see your trend.</small><a class="small-link" href="{{ url_for('marks.index') }}">Add performance →</a></div>{% endif %}
+  </article>
+</div>
+{% endblock %}
+{% block scripts %}<script>
+makeLineChart('productivityChart', {{ data.labels|tojson }}, {{ data.hours|tojson }}, 'Focused hours', '#6366f1');
+</script>{% endblock %}

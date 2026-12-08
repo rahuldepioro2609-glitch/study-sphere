@@ -1,0 +1,134 @@
+from datetime import date, datetime, timezone
+
+from flask_login import UserMixin
+from werkzeug.security import check_password_hash, generate_password_hash
+
+from extensions import db
+
+
+def utcnow():
+    return datetime.now(timezone.utc)
+
+
+class User(UserMixin, db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    name = db.Column(db.String(100), nullable=False)
+    email = db.Column(db.String(255), unique=True, nullable=False, index=True)
+    password_hash = db.Column(db.String(255), nullable=False)
+    course = db.Column(db.String(120), default="B.Tech Computer Science", nullable=False)
+    semester = db.Column(db.String(40), default="Semester 1", nullable=False)
+    daily_study_goal_hours = db.Column(db.Float, default=3.0, nullable=False)
+    daily_focus_goal_mins = db.Column(db.Integer, default=60, nullable=False)
+    streak_count = db.Column(db.Integer, default=0, nullable=False)
+    last_active_date = db.Column(db.Date, nullable=True)
+    created_at = db.Column(db.DateTime(timezone=True), default=utcnow, nullable=False)
+
+    subjects = db.relationship("Subject", back_populates="user", cascade="all, delete-orphan")
+    topics = db.relationship("Topic", back_populates="user", cascade="all, delete-orphan")
+    marks = db.relationship("Mark", back_populates="user", cascade="all, delete-orphan")
+    study_plans = db.relationship("StudyPlan", back_populates="user", cascade="all, delete-orphan")
+    tasks = db.relationship("Task", back_populates="user", cascade="all, delete-orphan")
+    sticky_notes = db.relationship("StickyNote", back_populates="user", cascade="all, delete-orphan")
+    focus_sessions = db.relationship("FocusSession", back_populates="user", cascade="all, delete-orphan")
+
+    def set_password(self, password):
+        self.password_hash = generate_password_hash(password)
+
+    def check_password(self, password):
+        return check_password_hash(self.password_hash, password)
+
+
+class Subject(db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey("user.id", ondelete="CASCADE"), nullable=False, index=True)
+    name = db.Column(db.String(120), nullable=False)
+    code = db.Column(db.String(30), nullable=False, default="")
+    color = db.Column(db.String(7), nullable=False, default="#6366f1")
+    target_percentage = db.Column(db.Float, nullable=False, default=75)
+    user = db.relationship("User", back_populates="subjects")
+    topics = db.relationship("Topic", back_populates="subject", cascade="all, delete-orphan")
+    marks = db.relationship("Mark", back_populates="subject", cascade="all, delete-orphan")
+    study_plans = db.relationship("StudyPlan", back_populates="subject")
+    focus_sessions = db.relationship("FocusSession", back_populates="subject")
+
+
+class Topic(db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey("user.id", ondelete="CASCADE"), nullable=False, index=True)
+    subject_id = db.Column(db.Integer, db.ForeignKey("subject.id", ondelete="CASCADE"), nullable=False)
+    chapter_name = db.Column(db.String(120), nullable=False)
+    title = db.Column(db.String(160), nullable=False)
+    status = db.Column(db.String(20), nullable=False, default="Pending")
+    deadline = db.Column(db.Date, nullable=True)
+    revision_count = db.Column(db.Integer, nullable=False, default=0)
+    last_revised_at = db.Column(db.DateTime(timezone=True), nullable=True)
+    user = db.relationship("User", back_populates="topics")
+    subject = db.relationship("Subject", back_populates="topics")
+    study_plans = db.relationship("StudyPlan", back_populates="topic")
+
+
+class Mark(db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey("user.id", ondelete="CASCADE"), nullable=False, index=True)
+    subject_id = db.Column(db.Integer, db.ForeignKey("subject.id", ondelete="CASCADE"), nullable=False)
+    topic_name = db.Column(db.String(160), nullable=False)
+    max_marks = db.Column(db.Float, nullable=False)
+    obtained_marks = db.Column(db.Float, nullable=False)
+    percentage = db.Column(db.Float, nullable=False)
+    category = db.Column(db.String(20), nullable=False)
+    exam_date = db.Column(db.Date, nullable=False)
+    created_at = db.Column(db.DateTime(timezone=True), default=utcnow, nullable=False)
+    user = db.relationship("User", back_populates="marks")
+    subject = db.relationship("Subject", back_populates="marks")
+
+
+class StudyPlan(db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey("user.id", ondelete="CASCADE"), nullable=False, index=True)
+    subject_id = db.Column(db.Integer, db.ForeignKey("subject.id", ondelete="SET NULL"), nullable=True)
+    topic_id = db.Column(db.Integer, db.ForeignKey("topic.id", ondelete="SET NULL"), nullable=True)
+    title = db.Column(db.String(180), nullable=False)
+    plan_type = db.Column(db.String(20), nullable=False, default="Daily")
+    scheduled_date = db.Column(db.Date, nullable=False)
+    start_time = db.Column(db.Time, nullable=True)
+    duration_hours = db.Column(db.Float, nullable=False, default=1)
+    priority = db.Column(db.String(10), nullable=False, default="Medium")
+    status = db.Column(db.String(20), nullable=False, default="Pending")
+    user = db.relationship("User", back_populates="study_plans")
+    subject = db.relationship("Subject", back_populates="study_plans")
+    topic = db.relationship("Topic", back_populates="study_plans")
+
+
+class Task(db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey("user.id", ondelete="CASCADE"), nullable=False, index=True)
+    title = db.Column(db.String(180), nullable=False)
+    priority = db.Column(db.String(10), nullable=False, default="Medium")
+    due_date = db.Column(db.Date, nullable=True)
+    is_completed = db.Column(db.Boolean, nullable=False, default=False)
+    created_at = db.Column(db.DateTime(timezone=True), default=utcnow, nullable=False)
+    user = db.relationship("User", back_populates="tasks")
+
+
+class StickyNote(db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey("user.id", ondelete="CASCADE"), nullable=False, index=True)
+    title = db.Column(db.String(120), nullable=False)
+    content = db.Column(db.Text, nullable=False)
+    color = db.Column(db.String(7), nullable=False, default="#fef3c7")
+    updated_at = db.Column(db.DateTime(timezone=True), default=utcnow, onupdate=utcnow, nullable=False)
+    user = db.relationship("User", back_populates="sticky_notes")
+
+
+class FocusSession(db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey("user.id", ondelete="CASCADE"), nullable=False, index=True)
+    subject_id = db.Column(db.Integer, db.ForeignKey("subject.id", ondelete="SET NULL"), nullable=True)
+    mode = db.Column(db.String(20), nullable=False)
+    duration_minutes = db.Column(db.Integer, nullable=False)
+    tree_stage = db.Column(db.Integer, nullable=False, default=4)
+    completed = db.Column(db.Boolean, nullable=False, default=True)
+    completed_at = db.Column(db.DateTime(timezone=True), default=utcnow, nullable=False)
+    user = db.relationship("User", back_populates="focus_sessions")
+    subject = db.relationship("Subject", back_populates="focus_sessions")
+
