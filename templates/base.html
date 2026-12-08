@@ -15,30 +15,81 @@
 {% if current_user.is_authenticated %}
 <div class="app-shell">
   <aside class="sidebar" id="sidebar">
-    <a class="brand" href="{{ url_for('dashboard.index') }}"><span class="brand-mark">S</span><span>Study<span class="brand-accent">Sphere</span><small>Plan · Learn · Grow</small></span></a>
+    <a class="brand" href="{{ url_for('dashboard.index') }}">
+      <span class="brand-mark">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 10v6M2 10l10-5 10 5-10 5z"/><path d="M6 12v5c3 3 9 3 12 0v-5"/></svg>
+      </span>
+      <span>Study<span class="brand-accent">Sphere</span><small>Plan · Learn · Grow</small></span>
+    </a>
     <div class="side-caption">Workspace</div>
     <nav class="side-nav">
-      <a class="{{ 'active' if request.endpoint == 'dashboard.index' }}" href="{{ url_for('dashboard.index') }}"><span>⌂</span>Dashboard</a>
-      <a class="{{ 'active' if request.endpoint == 'marks.index' }}" href="{{ url_for('marks.index') }}"><span>▤</span>My Performance</a>
-      <a class="{{ 'active' if request.endpoint and request.endpoint.startswith('planner.') }}" href="{{ url_for('planner.index') }}"><span>◷</span>Study Planner</a>
-      <a class="{{ 'active' if request.endpoint and request.endpoint.startswith('focus.') }}" href="{{ url_for('focus.index') }}"><span>♧</span>Focus Mode</a>
-      <a class="{{ 'active' if request.endpoint and request.endpoint.startswith('notes.') }}" href="{{ url_for('notes.index') }}"><span>▧</span>Notes & To-Do</a>
-      <a class="{{ 'active' if request.endpoint and request.endpoint.startswith('syllabus.') }}" href="{{ url_for('syllabus.index') }}"><span>▦</span>Syllabus</a>
-      <a class="{{ 'active' if request.endpoint and request.endpoint.startswith('analytics.') }}" href="{{ url_for('analytics.index') }}"><span>⌁</span>Analytics</a>
-      <a class="{{ 'active' if request.endpoint and request.endpoint.startswith('reports.') }}" href="{{ url_for('reports.index') }}"><span>▤</span>Reports</a>
+      <a class="{{ 'active' if request.endpoint == 'dashboard.index' }}" href="{{ url_for('dashboard.index') }}">
+        <svg class="nav-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg>
+        Dashboard
+      </a>
+      <a class="{{ 'active' if request.endpoint == 'marks.index' }}" href="{{ url_for('marks.index') }}">
+        <svg class="nav-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20V10"/><path d="M18 20V4"/><path d="M6 20v-4"/></svg>
+        My Performance
+      </a>
+      <a class="{{ 'active' if request.endpoint and request.endpoint.startswith('planner.') }}" href="{{ url_for('planner.index') }}">
+        <svg class="nav-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+        Study Planner
+      </a>
+      <a class="{{ 'active' if request.endpoint and request.endpoint.startswith('focus.') }}" href="{{ url_for('focus.index') }}">
+        <svg class="nav-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+        Focus Mode
+      </a>
+      <a class="{{ 'active' if request.endpoint and request.endpoint.startswith('notes.') }}" href="{{ url_for('notes.index') }}">
+        <svg class="nav-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+        Notes & To-Do
+      </a>
+      <a class="{{ 'active' if request.endpoint and request.endpoint.startswith('syllabus.') }}" href="{{ url_for('syllabus.index') }}">
+        <svg class="nav-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>
+        Syllabus
+      </a>
+      <a class="{{ 'active' if request.endpoint and request.endpoint.startswith('analytics.') }}" href="{{ url_for('analytics.index') }}">
+        <svg class="nav-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+        Analytics
+      </a>
+      <a class="{{ 'active' if request.endpoint and request.endpoint.startswith('reports.') }}" href="{{ url_for('reports.index') }}">
+        <svg class="nav-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
+        Reports
+      </a>
     </nav>
     <div class="side-bottom">
-      <a class="{{ 'active' if request.endpoint == 'auth.profile' }}" href="{{ url_for('auth.profile') }}"><span>◎</span>Profile</a>
-      <form method="post" action="{{ url_for('auth.logout') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="side-link"><span>↪</span>Logout</button></form>
-      <div class="side-user"><div class="avatar">{{ current_user.name[:1]|upper }}</div><div><b>{{ current_user.name }}</b><small>{{ current_user.course }}</small></div></div>
+      <a class="{{ 'active' if request.endpoint == 'auth.profile' }}" href="{{ url_for('auth.profile') }}">
+        <svg class="nav-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+        Profile
+      </a>
+      <form method="post" action="{{ url_for('auth.logout') }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button class="side-link">
+          <svg class="nav-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+          Logout
+        </button>
+      </form>
+      <div class="side-user">
+        <div class="avatar">{{ current_user.name[:1]|upper }}</div>
+        <div><b>{{ current_user.name }}</b><small>{{ current_user.course }}</small></div>
+      </div>
     </div>
   </aside>
   <main class="main-area">
-    <header class="topbar"><button class="mobile-menu" id="menuToggle" aria-label="Toggle navigation">☰</button><div class="crumb">Workspace <span>/</span> {% block breadcrumb %}Dashboard{% endblock %}</div><div class="top-actions"><span class="today-label">{{ current_user.semester }}</span><button class="theme-toggle" id="themeToggle" aria-label="Toggle color theme">◐</button><a class="top-avatar" href="{{ url_for('auth.profile') }}">{{ current_user.name[:1]|upper }}</a></div></header>
+    <header class="topbar">
+      <button class="mobile-menu" id="menuToggle" aria-label="Toggle navigation">☰</button>
+      <div class="crumb">Workspace <span>/</span> <b>{% block breadcrumb %}Dashboard{% endblock %}</b></div>
+      <div class="top-actions">
+        <span class="today-label">{{ current_user.semester }}</span>
+        <button class="theme-toggle" id="themeToggle" aria-label="Toggle color theme" title="Toggle light/dark theme">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg>
+        </button>
+        <a class="top-avatar" href="{{ url_for('auth.profile') }}" title="{{ current_user.name }}">{{ current_user.name[:1]|upper }}</a>
+      </div>
+    </header>
     <section class="page-content">
       {% with messages = get_flashed_messages(with_categories=true) %}{% if messages %}<div class="flash-stack">{% for category, message in messages %}<div class="flash {{ category }}">{{ message }}<button type="button" class="flash-close" onclick="this.parentElement.remove()">×</button></div>{% endfor %}</div>{% endif %}{% endwith %}
       {% block content %}{% endblock %}
-      <footer class="footer">© {{ current_year }} StudySphere <span>Small steps, brighter futures.</span></footer>
+      <footer class="footer">© {{ current_year }} StudySphere <span>Built for focused, measurable progress.</span></footer>
     </section>
   </main>
 </div>

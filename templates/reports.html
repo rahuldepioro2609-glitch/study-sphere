@@ -1,7 +1,147 @@
 {% extends "base.html" %}
 {% block title %}Reports{% endblock %}{% block breadcrumb %}Reports{% endblock %}
 {% block content %}
-<div class="page-heading"><div><div class="eyebrow">A CLEARER VIEW OF YOUR PROGRESS</div><h1>Your study reports</h1><p>Download a personal snapshot with your records, trends and progress visuals.</p></div></div>
-<div class="report-grid">{% for key, title in reports.items() %}<article class="panel report-card"><div class="report-icon">▤</div><div class="report-type">PDF REPORT</div><h2>{{ title }}</h2><p>{% if key == 'academic' %}Your marks, academic summary, chart and personalized study guidance.{% elif key == 'weak-topics' %}Results needing extra attention and next-step revision suggestions.{% elif key == 'monthly' %}Your last 30 days of planned study and completed focus sessions.{% elif key == 'weekly' %}A short look at the past week of sessions and focused time.{% else %}Topic completion, deadlines and subject-wise syllabus status.{% endif %}</p><a class="btn-outline" href="{{ url_for('reports.download', report_type=key) }}">Download PDF <span>↓</span></a></article>{% endfor %}</div>
-<article class="panel report-note"><span class="feature-icon purple">✦</span><div><b>Reports are personal to your account</b><p>Only your StudySphere records are included. Empty sections are clearly shown when you haven't added data yet.</p></div></article>
+<div class="page-heading">
+  <div>
+    <div class="eyebrow">ACADEMIC EXPORTS & INSIGHTS</div>
+    <h1>Study Reports</h1>
+    <p>Live performance snapshot and print-ready PDF reports generated from your StudySphere records.</p>
+  </div>
+  <div class="heading-actions">
+    <a class="btn-outline" href="{{ url_for('analytics.index') }}">Open Analytics</a>
+    <a class="btn-primary" href="{{ url_for('reports.download', report_type='academic') }}">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+      Download Full Report
+    </a>
+  </div>
+</div>
+
+<div class="analytics-kpis report-kpis">
+  <article class="mini-kpi">
+    <small>Overall Average</small>
+    <b>{{ summary.overall_avg }}<i>%</i></b>
+    <span>Across {{ summary.mark_count }} recorded exam(s)</span>
+  </article>
+  <article class="mini-kpi">
+    <small>Weak Topics Flagged</small>
+    <b>{{ summary.weak_count }}</b>
+    <span class="{{ 'negative' if summary.weak_count else 'positive' }}">{{ 'Needs targeted review' if summary.weak_count else 'All topics above 40%' }}</span>
+  </article>
+  <article class="mini-kpi">
+    <small>30-Day Focus Time</small>
+    <b>{{ summary.focus_hours_30d }}<i>h</i></b>
+    <span>{{ summary.sessions_30d }} completed session(s)</span>
+  </article>
+  <article class="mini-kpi">
+    <small>Syllabus Completion</small>
+    <b>{{ summary.syllabus_pct }}<i>%</i></b>
+    <span>{{ summary.completed_topics }} of {{ summary.total_topics }} topics done</span>
+  </article>
+</div>
+
+<div class="report-preview-grid">
+  <article class="panel report-chart-panel">
+    <div class="panel-heading">
+      <div>
+        <h2>Performance Trend</h2>
+        <p>Chronological score trajectory included in your academic PDF</p>
+      </div>
+      <span class="pill pale-green">Live DB Preview</span>
+    </div>
+    {% if trend_values %}
+      <div class="chart-wrap"><canvas id="reportTrendChart"></canvas></div>
+    {% else %}
+      <div class="empty-state compact">
+        <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+        <b>No exam scores recorded yet</b>
+        <small>Add test results in My Performance to preview your trend chart.</small>
+        <a class="small-link" href="{{ url_for('marks.index') }}">Record marks →</a>
+      </div>
+    {% endif %}
+  </article>
+
+  <article class="panel report-insights-panel">
+    <div class="panel-heading">
+      <div>
+        <h2>Key Insights</h2>
+        <p>Auto-generated highlights from your study data</p>
+      </div>
+      <a class="small-link" href="{{ url_for('marks.index') }}">View marks →</a>
+    </div>
+    <div class="insight-stack">
+      {% for item in insights %}
+      <div class="insight-item insight-{{ item.tone }}">
+        <span class="insight-dot"></span>
+        <div>
+          <b>{{ item.title }}</b>
+          <p>{{ item.detail }}</p>
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+  </article>
+</div>
+
+<div class="section-title report-section-head">
+  <div>
+    <h2>Exportable PDF Reports</h2>
+    <p>Choose a focused report below — each file is compiled on demand with your latest data.</p>
+  </div>
+</div>
+
+<div class="report-grid">
+  {% for card in report_cards %}
+  <article class="panel report-card report-card-{{ card.accent }}">
+    <div class="report-card-top">
+      <div class="report-icon report-icon-{{ card.accent }}">
+        {% if card.key == 'academic' %}
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
+        {% elif card.key == 'weak-topics' %}
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+        {% elif card.key == 'monthly' %}
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+        {% elif card.key == 'weekly' %}
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+        {% else %}
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>
+        {% endif %}
+      </div>
+      <span class="report-metric-pill">{{ card.metric }}</span>
+    </div>
+    <div class="report-type">{{ card.category }}</div>
+    <h2>{{ card.title }}</h2>
+    <p>{{ card.desc }}</p>
+    <ul class="report-includes">
+      {% for bullet in card.includes %}
+      <li>
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+        {{ bullet }}
+      </li>
+      {% endfor %}
+    </ul>
+    <a class="btn-outline report-download-btn" href="{{ url_for('reports.download', report_type=card.key) }}">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+      Download PDF
+    </a>
+  </article>
+  {% endfor %}
+</div>
+
+<article class="panel report-note">
+  <span class="feature-icon purple">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+  </span>
+  <div>
+    <b>Private to your account ({{ current_user.email }})</b>
+    <p>Reports are generated in memory exclusively from your StudySphere records. Empty sections are clearly marked when no data exists yet.</p>
+  </div>
+</article>
+{% endblock %}
+
+{% block scripts %}
+{% if trend_values %}
+<script>
+makeLineChart('reportTrendChart', {{ trend_labels|tojson }}, {{ trend_values|tojson }}, 'Score (%)', '#6366f1', 100);
+</script>
+{% endif %}
 {% endblock %}
