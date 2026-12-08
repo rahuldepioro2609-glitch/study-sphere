@@ -1,12 +1,71 @@
 {% extends "base.html" %}
-{% block title %}{{ 'Create your account' if mode == 'register' else 'Welcome back' }}{% endblock %}
+{% block title %}{{ 'Create your account' if mode == 'register' else 'Sign in' }}{% endblock %}
 {% block public_content %}
-<div class="auth-layout"><a class="brand auth-brand" href="{{ url_for('home') }}"><span class="brand-mark">S</span><span>Study<span class="brand-accent">Sphere</span><small>Plan · Learn · Grow</small></span></a><div class="auth-card"><div class="auth-emblem">✦</div><h1>{{ 'Create your account' if mode == 'register' else 'Welcome back!' }}</h1><p>{{ 'A calmer, smarter study routine starts here.' if mode == 'register' else 'Log in to continue your learning journey.' }}</p>
-<form method="post" class="form-stack"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-{% if mode == 'register' %}<label>Full name<input name="name" autocomplete="name" required minlength="2" maxlength="100" placeholder="Your name" value="{{ request.form.get('name', '') }}"></label>{% endif %}
-<label>Email address<input name="email" type="email" autocomplete="email" required placeholder="you@example.com" value="{{ request.form.get('email', '') }}"></label>
-<label>Password<input name="password" type="password" autocomplete="{{ 'new-password' if mode == 'register' else 'current-password' }}" required minlength="{{ 8 if mode == 'register' else 1 }}" placeholder="••••••••"></label>
-{% if mode == 'login' %}<label class="remember-row"><input type="checkbox" name="remember"> Keep me signed in</label>{% endif %}
-<button class="btn-primary wide">{{ 'Create account' if mode == 'register' else 'Log in' }} <span>→</span></button></form>
-<div class="auth-switch">{% if mode == 'register' %}Already have an account? <a href="{{ url_for('auth.login') }}">Log in</a>{% else %}New to StudySphere? <a href="{{ url_for('auth.register') }}">Create an account</a>{% endif %}</div></div><div class="auth-note">A little progress adds up. <span>🌱</span></div></div>
+<div class="auth-split-wrap">
+  <div class="auth-split-card">
+    <div class="auth-hero-pane">
+      <div class="auth-hero-shapes"><span></span><span></span></div>
+      <a class="auth-brand-pill" href="{{ url_for('home') }}">
+        <span class="brand-mark-sm">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 10v6M2 10l10-5 10 5-10 5z"/><path d="M6 12v5c3 3 9 3 12 0v-5"/></svg>
+        </span>
+        <b>StudySphere</b>
+      </a>
+      <div class="auth-hero-copy">
+        <h1>Learn, Grow,<br>and Succeed</h1>
+        <p>Plan your study, analyze weak topics with smart recommendations, and build deep focus habits every day.</p>
+        <div class="auth-hero-chips">
+          <span>✦ AI Study Planner</span>
+          <span>◔ Smart Marks Engine</span>
+          <span>♧ Forest Focus Mode</span>
+        </div>
+      </div>
+      <div class="auth-hero-foot">B.Tech Study &amp; Performance Workspace</div>
+    </div>
+
+    <div class="auth-form-pane">
+      <div class="auth-pane-top">
+        <a class="auth-back-link" href="{{ url_for('home') }}">← go to website</a>
+        <div class="auth-top-switch">
+          {% if mode == 'register' %}
+            <span>Already a member?</span>
+            <a class="auth-pill-btn" href="{{ url_for('auth.login') }}">Sign In</a>
+          {% else %}
+            <span>Don't have an account?</span>
+            <a class="auth-pill-btn" href="{{ url_for('auth.register') }}">Register</a>
+          {% endif %}
+        </div>
+      </div>
+
+      <div class="auth-form-body">
+        <h1>{{ 'Create Your Account' if mode == 'register' else 'Sign In to Your Account' }}</h1>
+        <p>{{ 'Start organizing your subjects, goals, and study schedule.' if mode == 'register' else 'Access your dashboard and continue your learning journey.' }}</p>
+
+        <form method="post" class="form-stack">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          {% if mode == 'register' %}
+          <label>Full name
+            <input name="name" autocomplete="name" required minlength="2" maxlength="100" placeholder="Rahul Dhakad" value="{{ request.form.get('name', '') }}">
+          </label>
+          {% endif %}
+          <label>Email address
+            <input name="email" type="email" autocomplete="email" required placeholder="you@example.com" value="{{ request.form.get('email', '') }}">
+          </label>
+          <label>Password
+            <div class="password-field">
+              <input id="authPassword" name="password" type="password" autocomplete="{{ 'new-password' if mode == 'register' else 'current-password' }}" required minlength="{{ 8 if mode == 'register' else 1 }}" placeholder="••••••••">
+              <button type="button" class="eye-toggle" id="togglePassword" aria-label="Show or hide password">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+              </button>
+            </div>
+          </label>
+          {% if mode == 'login' %}
+          <label class="remember-row"><input type="checkbox" name="remember"> Keep me signed in</label>
+          {% endif %}
+          <button class="btn-primary wide auth-submit-btn">{{ 'Create Account' if mode == 'register' else 'Login' }} <span>→</span></button>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
 {% endblock %}

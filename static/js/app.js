@@ -13,6 +13,15 @@
   document.querySelectorAll(".flash").forEach((item) => {
     window.setTimeout(() => item.classList.add("flash-out"), 5500);
   });
+
+  const pwInput = document.getElementById("authPassword");
+  const pwToggle = document.getElementById("togglePassword");
+  pwToggle?.addEventListener("click", () => {
+    if (!pwInput) return;
+    const show = pwInput.type === "password";
+    pwInput.type = show ? "text" : "password";
+    pwToggle.setAttribute("aria-pressed", String(show));
+  });
 })();
 
 function chartTextColor() {
@@ -66,6 +75,14 @@ function initFocusTimer(config) {
   const caption = document.getElementById("timerCaption");
   const message = document.getElementById("timerMessage");
   const tree = document.getElementById("focusTree");
+  const ring = document.getElementById("timerRing");
+  const modePills = document.querySelectorAll(".mode-pill[data-mode]");
+  const circumference = 2 * Math.PI * 98;
+  if (ring) {
+    ring.style.strokeDasharray = `${circumference}`;
+    ring.style.strokeDashoffset = "0";
+  }
+
   let interval = null;
   let remaining = 25 * 60;
   let total = remaining;
@@ -74,10 +91,19 @@ function initFocusTimer(config) {
   let isBreak = false;
 
   const selectedMinutes = () => modeSelect.value === "Pomodoro" ? 25 : modeSelect.value === "Deep Focus" ? 50 : Number(customMinutes.value);
+  const syncPills = (modeName) => {
+    document.querySelectorAll(".mode-pill").forEach((pill) => {
+      pill.classList.toggle("active", pill.dataset.mode === modeName);
+    });
+  };
   const render = () => {
     display.textContent = `${String(Math.floor(remaining / 60)).padStart(2, "0")}:${String(remaining % 60).padStart(2, "0")}`;
     const stage = total > 0 ? Math.min(4, Math.floor(((total - remaining) / total) * 4)) : 0;
     tree.dataset.stage = running ? String(stage) : "0";
+    if (ring && total > 0) {
+      const ratio = Math.max(0, Math.min(1, remaining / total));
+      ring.style.strokeDashoffset = String(circumference * (1 - ratio));
+    }
   };
   const idle = () => {
     clearInterval(interval);
@@ -134,6 +160,12 @@ function initFocusTimer(config) {
       setMessage("Choose a timer between 1 and 240 minutes.", true);
       return;
     }
+    if (breakSession) {
+      document.querySelectorAll(".mode-pill").forEach((p) => p.classList.remove("active"));
+      document.getElementById("breakStart")?.classList.add("active");
+    } else {
+      syncPills(activeMode);
+    }
     total = minutes * 60;
     remaining = total;
     running = true;
@@ -150,8 +182,20 @@ function initFocusTimer(config) {
       if (remaining <= 0) void finish();
     }, 1000);
   };
+  modePills.forEach((pill) => {
+    pill.addEventListener("click", () => {
+      if (running) return;
+      modeSelect.value = pill.dataset.mode;
+      syncPills(pill.dataset.mode);
+      customWrap.hidden = modeSelect.value !== "Custom";
+      remaining = selectedMinutes() * 60;
+      total = remaining;
+      render();
+    });
+  });
   modeSelect.addEventListener("change", () => {
     customWrap.hidden = modeSelect.value !== "Custom";
+    syncPills(modeSelect.value);
     if (!running) {
       remaining = selectedMinutes() * 60;
       total = remaining;
@@ -190,6 +234,7 @@ function initFocusTimer(config) {
     remaining = selectedMinutes() * 60;
     total = remaining;
     isBreak = false;
+    syncPills(modeSelect.value);
     caption.textContent = "A focused session is waiting for you.";
     tree.dataset.stage = "0";
     setMessage("");
