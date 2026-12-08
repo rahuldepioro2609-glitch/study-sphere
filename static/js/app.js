@@ -75,12 +75,15 @@ function initFocusTimer(config) {
   const caption = document.getElementById("timerCaption");
   const message = document.getElementById("timerMessage");
   const tree = document.getElementById("focusTree");
+  const treeLabel = document.getElementById("treeStageLabel");
+  const stageNames = ["Stage 1 · Sprout", "Stage 2 · Sapling", "Stage 3 · Young Tree", "Stage 4 · Full Canopy", "Stage 5 · Blooming"];
   const ring = document.getElementById("timerRing");
+  const ringText = document.getElementById("ringProgressText");
   const modePills = document.querySelectorAll(".mode-pill[data-mode]");
   const circumference = 2 * Math.PI * 98;
   if (ring) {
     ring.style.strokeDasharray = `${circumference}`;
-    ring.style.strokeDashoffset = "0";
+    ring.style.strokeDashoffset = `${circumference}`;
   }
 
   let interval = null;
@@ -98,11 +101,16 @@ function initFocusTimer(config) {
   };
   const render = () => {
     display.textContent = `${String(Math.floor(remaining / 60)).padStart(2, "0")}:${String(remaining % 60).padStart(2, "0")}`;
-    const stage = total > 0 ? Math.min(4, Math.floor(((total - remaining) / total) * 4)) : 0;
-    tree.dataset.stage = running ? String(stage) : "0";
-    if (ring && total > 0) {
-      const ratio = Math.max(0, Math.min(1, remaining / total));
-      ring.style.strokeDashoffset = String(circumference * (1 - ratio));
+    const elapsed = Math.max(0, total - remaining);
+    const progress = total > 0 ? Math.min(1, elapsed / total) : 0;
+    const stage = Math.min(4, Math.floor(progress * 4));
+    tree.dataset.stage = String(stage);
+    if (treeLabel) treeLabel.textContent = stageNames[stage] || stageNames[0];
+    if (ring) {
+      ring.style.strokeDashoffset = String(circumference * (1 - progress));
+    }
+    if (ringText) {
+      ringText.textContent = `${Math.round(progress * 100)}% complete`;
     }
   };
   const idle = () => {
@@ -217,7 +225,6 @@ function initFocusTimer(config) {
     pause.hidden = true;
     resume.hidden = false;
     caption.textContent = "Paused. Your progress is saved here.";
-    tree.dataset.stage = "0";
   });
   resume.addEventListener("click", () => {
     running = true;

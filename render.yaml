@@ -1,0 +1,13 @@
+services:
+  - type: web
+    name: studysphere
+    runtime: python
+    buildCommand: pip install -r requirements.txt
+    startCommand: gunicorn app:app --workers 1 --threads 4 --bind 0.0.0.0:$PORT
+    envVars:
+      - key: STUDYSPHERE_SECRET_KEY
+        generateValue: true
+      - key: STUDYSPHERE_SECURE_COOKIES
+        value: "1"
+      - key: PYTHON_VERSION
+        value: "3.11.9"

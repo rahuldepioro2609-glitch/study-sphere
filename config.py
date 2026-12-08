@@ -5,12 +5,22 @@ from pathlib import Path
 BASE_DIR = Path(__file__).resolve().parent
 
 
+def _database_uri():
+    uri = os.environ.get("STUDYSPHERE_DATABASE_URI") or os.environ.get("DATABASE_URL")
+    if uri:
+        if uri.startswith("postgres://"):
+            uri = uri.replace("postgres://", "postgresql://", 1)
+        return uri
+    return f"sqlite:///{BASE_DIR / 'instance' / 'studysphere.db'}"
+
+
 class Config:
-    SECRET_KEY = os.environ.get("STUDYSPHERE_SECRET_KEY") or os.urandom(32)
-    SQLALCHEMY_DATABASE_URI = os.environ.get(
-        "STUDYSPHERE_DATABASE_URI",
-        f"sqlite:///{BASE_DIR / 'instance' / 'studysphere.db'}",
+    SECRET_KEY = (
+        os.environ.get("STUDYSPHERE_SECRET_KEY")
+        or os.environ.get("SECRET_KEY")
+        or os.urandom(32)
     )
+    SQLALCHEMY_DATABASE_URI = _database_uri()
     SQLALCHEMY_TRACK_MODIFICATIONS = False
     CACHE_TYPE = "SimpleCache"
     CACHE_DEFAULT_TIMEOUT = 300
@@ -19,4 +29,3 @@ class Config:
     SESSION_COOKIE_SECURE = os.environ.get("STUDYSPHERE_SECURE_COOKIES") == "1"
     REMEMBER_COOKIE_HTTPONLY = True
     REMEMBER_COOKIE_SECURE = os.environ.get("STUDYSPHERE_SECURE_COOKIES") == "1"
-

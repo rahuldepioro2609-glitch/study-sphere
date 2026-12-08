@@ -25,20 +25,56 @@
       <button type="button" class="mode-pill mode-pill-break" id="breakStart">☕ 5m Break</button>
     </div>
 
-    <div class="focus-ring-wrap">
-      <svg class="focus-ring-svg" viewBox="0 0 220 220" aria-hidden="true">
-        <circle class="focus-ring-bg" cx="110" cy="110" r="98"></circle>
-        <circle class="focus-ring-progress" id="timerRing" cx="110" cy="110" r="98"></circle>
-      </svg>
-      <div class="focus-ring-center">
-        <div class="focus-tree focus-tree-compact" id="focusTree" data-stage="0">
-          <div class="tree-crown crown-a"></div>
-          <div class="tree-crown crown-b"></div>
-          <div class="tree-crown crown-c"></div>
-          <div class="tree-trunk"></div>
-          <div class="tree-ground"></div>
+    <div class="focus-stage-row">
+      <div class="focus-ring-wrap">
+        <svg class="focus-ring-svg" viewBox="0 0 220 220" aria-hidden="true">
+          <circle class="focus-ring-bg" cx="110" cy="110" r="98"></circle>
+          <circle class="focus-ring-progress" id="timerRing" cx="110" cy="110" r="98"></circle>
+        </svg>
+        <div class="focus-ring-center">
+          <span class="ring-label">Focus Time</span>
+          <div class="timer-display" id="timerDisplay">25:00</div>
+          <span class="ring-sub" id="ringProgressText">0% complete</span>
         </div>
-        <div class="timer-display" id="timerDisplay">25:00</div>
+      </div>
+
+      <div class="focus-tree-stage">
+        <div class="focus-tree-svg-wrap" id="focusTree" data-stage="0">
+          <svg class="tree-svg" viewBox="0 0 180 180" aria-hidden="true">
+            <ellipse cx="90" cy="158" rx="56" ry="10" fill="rgba(16,185,129,0.22)"/>
+            <ellipse cx="90" cy="155" rx="34" ry="6" fill="#6b4423"/>
+            <g class="tree-stage stage-0">
+              <path d="M90 154 C90 144, 90 138, 90 134" stroke="#6ee7b7" stroke-width="3.5" stroke-linecap="round"/>
+              <path d="M90 140 C82 134, 76 135, 76 141 C80 144, 86 143, 90 140 Z" fill="#34d399"/>
+              <path d="M90 137 C98 130, 105 131, 105 137 C100 141, 94 140, 90 137 Z" fill="#6ee7b7"/>
+            </g>
+            <g class="tree-stage stage-1">
+              <path d="M84 155 Q86 128 85 104 L95 104 Q94 128 96 155 Z" fill="#8b5a2b"/>
+              <path d="M87 125 L72 110 M93 118 L108 104" stroke="#8b5a2b" stroke-width="4" stroke-linecap="round"/>
+              <circle cx="90" cy="96" r="24" fill="#10b981"/>
+              <circle cx="72" cy="106" r="16" fill="#34d399"/>
+              <circle cx="108" cy="102" r="16" fill="#059669"/>
+            </g>
+            <g class="tree-stage stage-2">
+              <circle cx="90" cy="76" r="30" fill="#10b981"/>
+              <circle cx="64" cy="94" r="22" fill="#34d399"/>
+              <circle cx="116" cy="94" r="22" fill="#059669"/>
+            </g>
+            <g class="tree-stage stage-3">
+              <circle cx="90" cy="54" r="26" fill="#34d399"/>
+              <circle cx="72" cy="68" r="20" fill="#6ee7b7" opacity="0.7"/>
+              <circle cx="109" cy="68" r="20" fill="#10b981"/>
+            </g>
+            <g class="tree-stage stage-4">
+              <circle cx="74" cy="64" r="4" fill="#fbbf24"/>
+              <circle cx="106" cy="78" r="4" fill="#fbbf24"/>
+              <circle cx="88" cy="46" r="4" fill="#f472b6"/>
+              <circle cx="64" cy="92" r="3.5" fill="#f472b6"/>
+              <circle cx="116" cy="96" r="3.5" fill="#fbbf24"/>
+            </g>
+          </svg>
+          <span class="tree-stage-label" id="treeStageLabel">Stage 1 · Sprout</span>
+        </div>
       </div>
     </div>
 
