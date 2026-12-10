@@ -822,3 +822,63 @@ html[data-theme=dark] .calc-result-box.danger{background:#7f1d1d44;border-color:
 .formula-exp{font-size:12px;color:var(--muted);margin:0;line-height:1.5}
 @media(max-width:960px){.lb-podium-grid,.lb-challenges-grid,.calc-top-grid,.att-cards-grid,.formula-grid{grid-template-columns:1fr}.calc-add-form{grid-template-columns:1fr 1fr}}
 
+/* === v19 Polish: Landing Page, Focus Ambient/Zen & Notes UX === */
+.landing-nav-pro{gap:18px}
+.landing-nav-links{display:flex;align-items:center;gap:24px;font-size:13px;font-weight:600;color:#475569}
+.landing-nav-links a:hover{color:#4f46e5}
+.landing-nav-cta{display:flex;align-items:center;gap:16px;font-size:13px;font-weight:700}
+.landing-section{max-width:1200px;margin:0 auto;padding:56px 35px}
+.landing-section-head{text-align:center;max-width:640px;margin:0 auto 34px}
+.landing-section-head h2{font-size:32px;letter-spacing:-1px;margin:6px 0 10px;color:#0f172a}
+.landing-section-head p{font-size:14.5px;margin:0;color:#64748b}
+.landing-bento-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px}
+.landing-bento-card{background:#fff;border:1px solid #e8ecf8;border-radius:18px;padding:24px;box-shadow:0 12px 32px rgba(30,41,90,.05);transition:transform .2s,box-shadow .2s,border-color .2s}
+.landing-bento-card:hover{transform:translateY(-3px);border-color:#c7d2fe;box-shadow:0 18px 42px rgba(79,70,229,.1)}
+.landing-bento-card h3{font-size:16.5px;margin:14px 0 8px;color:#0f172a}
+.landing-bento-card p{font-size:13px;line-height:1.6;margin:0;color:#64748b}
+.landing-mentors-band{background:linear-gradient(135deg,#eef2ff 0%,#f5f3ff 100%);border-radius:28px;margin-top:12px;margin-bottom:12px}
+.landing-mentors-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px}
+.landing-mentor-card{background:#fff;border:1px solid #e2e8f0;border-radius:18px;padding:22px 18px;text-align:center;display:flex;flex-direction:column;align-items:center;gap:6px;box-shadow:0 10px 26px rgba(15,23,42,.05)}
+.landing-mentor-card b{font-size:16px;color:#0f172a;margin-top:4px}
+.landing-mentor-role{font-size:11px;font-weight:700;color:#4f46e5;background:#eef2ff;padding:3px 10px;border-radius:99px}
+.landing-mentor-card p{font-size:12px;line-height:1.5;color:#64748b;margin:4px 0 0}
+.landing-pricing-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px;align-items:stretch}
+.landing-price-card{position:relative;background:#fff;border:1px solid #e2e8f0;border-radius:20px;padding:26px;display:flex;flex-direction:column;gap:10px;box-shadow:0 12px 30px rgba(15,23,42,.05)}
+.landing-price-card.featured{border:2px solid #6366f1;box-shadow:0 20px 48px rgba(99,102,241,.16)}
+.landing-price-card small{font-size:11px;font-weight:800;letter-spacing:.8px;text-transform:uppercase;color:#6366f1}
+.landing-price-card h3{font-size:20px;margin:0;color:#0f172a}
+.lp-price{font:800 34px Manrope;color:#0f172a;letter-spacing:-1px}
+.lp-price span{font:600 13px "DM Sans",sans-serif;color:#64748b;letter-spacing:0}
+.landing-price-card ul{list-style:none;padding:0;margin:6px 0 14px;display:grid;gap:8px;font-size:13px;color:#334155;flex:1}
+.landing-cta-banner{max-width:1130px;margin:12px auto 40px;padding:34px 38px;border-radius:22px;background:linear-gradient(120deg,#1e1b4b 0%,#4f46e5 55%,#7c3aed 100%);color:#fff;display:flex;align-items:center;justify-content:space-between;gap:20px;flex-wrap:wrap;box-shadow:0 20px 48px rgba(79,70,229,.25)}
+.landing-cta-banner h2{font-size:26px;color:#fff;margin:0 0 6px}
+.landing-cta-banner p{color:rgba(255,255,255,.85);margin:0;font-size:13.5px}
+
+.zen-toggle-btn{margin-left:10px;border:1px solid rgba(255,255,255,.24);background:rgba(255,255,255,.1);color:#e2f8ee;font-size:11px;font-weight:700;padding:5px 11px;border-radius:99px;transition:all .16s}
+.zen-toggle-btn:hover{background:rgba(255,255,255,.22);color:#fff}
+.focus-scene.zen-active{position:fixed;inset:0;z-index:110;border-radius:0;min-height:100vh;justify-content:center;padding:30px 28px}
+.ambient-bar{width:100%;margin-top:16px;padding:10px 14px;border-radius:14px;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.16);display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.ambient-label{font-size:11px;font-weight:700;color:#bbf7d0;white-space:nowrap}
+.ambient-pills{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.ambient-btn{border:1px solid rgba(255,255,255,.2);background:rgba(255,255,255,.07);color:#d1fae5;font-size:11px;font-weight:600;padding:5px 10px;border-radius:99px;transition:all .15s}
+.ambient-btn:hover{background:rgba(255,255,255,.18);color:#fff}
+.ambient-btn.active{background:#34d399;border-color:#34d399;color:#052e16;font-weight:800}
+.ambient-vol{width:84px;accent-color:#34d399;cursor:pointer}
+
+.notes-search-input{min-height:36px;width:210px;max-width:100%;border:1px solid var(--line);border-radius:99px;background:var(--surface);color:var(--text);padding:6px 14px;font-size:12px;outline:0}
+.notes-search-input:focus{border-color:var(--purple);box-shadow:0 0 0 3px rgba(99,102,241,.14)}
+.swatch-picker{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.swatch-option{position:relative;display:inline-flex!important;cursor:pointer}
+.swatch-option input{position:absolute;opacity:0;pointer-events:none}
+.swatch-dot{width:24px;height:24px;border-radius:50%;border:2px solid rgba(15,23,42,.15);display:block;transition:transform .15s,box-shadow .15s}
+.swatch-option input:checked+.swatch-dot{transform:scale(1.14);border-color:#4f46e5;box-shadow:0 0 0 3px rgba(99,102,241,.28)}
+.note-copy-btn{border:0;background:rgba(255,255,255,.65);color:#334155;font-size:9px;font-weight:700;padding:3px 8px;border-radius:6px;transition:background .15s}
+.note-copy-btn:hover{background:#fff;color:#4f46e5}
+.task-filter-pills{display:flex;flex-wrap:wrap;gap:6px;padding:10px 0 6px;border-bottom:1px solid var(--line)}
+.task-filter-btn{border:1px solid var(--line);background:var(--surface-2);color:var(--muted);font-size:10.5px;font-weight:700;padding:4px 11px;border-radius:99px;transition:all .15s}
+.task-filter-btn:hover,.task-filter-btn.active{background:var(--purple);border-color:var(--purple);color:#fff}
+
+@media(max-width:960px){.landing-bento-grid,.landing-pricing-grid{grid-template-columns:1fr}.landing-mentors-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.landing-nav-links{display:none}}
+@media(max-width:560px){.landing-mentors-grid{grid-template-columns:1fr}.landing-section{padding:36px 20px}.landing-cta-banner{margin:12px 16px 32px;padding:24px 20px}.section-title{flex-direction:column;align-items:stretch;gap:10px}.notes-search-input{width:100%}}
+
+

@@ -11,11 +11,12 @@
 </div>
 
 <div class="focus-layout">
-  <section class="focus-scene panel">
+  <section class="focus-scene panel" id="focusScene">
     <div class="forest-haze"></div>
     <div class="focus-scene-heading">
       <span class="focus-live-dot"></span> FOREST FOCUS TIMER
       <span>{{ sessions|selectattr('completed')|list|length }} Trees Grown</span>
+      <button type="button" class="zen-toggle-btn" id="zenToggleBtn" title="Toggle distraction-free Zen mode">⛶ Zen Mode</button>
     </div>
 
     <div class="focus-mode-pills" role="tablist" aria-label="Timer presets">
@@ -87,6 +88,18 @@
     </div>
     <div class="timer-message" id="timerMessage" role="status"></div>
 
+    <div class="ambient-bar" aria-label="Ambient focus soundscapes">
+      <span class="ambient-label">🎵 Ambient Sound</span>
+      <div class="ambient-pills">
+        <button type="button" class="ambient-btn active" data-sound="off">🔇 Off</button>
+        <button type="button" class="ambient-btn" data-sound="rain">🌧️ Rain</button>
+        <button type="button" class="ambient-btn" data-sound="ocean">🌊 Ocean</button>
+        <button type="button" class="ambient-btn" data-sound="hum">🌬️ Deep Hum</button>
+        <button type="button" class="ambient-btn" data-sound="binaural">🎧 Focus Tone</button>
+      </div>
+      <input type="range" id="ambientVol" class="ambient-vol" min="0" max="100" value="35" aria-label="Ambient volume">
+    </div>
+
     <div class="focus-config">
       <label>Session style
         <select id="focusMode">
@@ -154,4 +167,121 @@ initFocusTimer({
   today: {{ today_minutes }},
   streak: {{ current_user.streak_count }}
 });
+
+(() => {
+  const scene = document.getElementById('focusScene');
+  const zenBtn = document.getElementById('zenToggleBtn');
+  if (zenBtn && scene) {
+    const setZen = (on) => {
+      scene.classList.toggle('zen-active', on);
+      document.body.style.overflow = on ? 'hidden' : '';
+      zenBtn.textContent = on ? '✕ Exit Zen' : '⛶ Zen Mode';
+    };
+    zenBtn.addEventListener('click', () => setZen(!scene.classList.contains('zen-active')));
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && scene.classList.contains('zen-active')) setZen(false);
+    });
+  }
+
+  let audioCtx = null;
+  let masterGain = null;
+  let activeNodes = [];
+  const volEl = document.getElementById('ambientVol');
+
+  function stopAmbient() {
+    activeNodes.forEach((n) => {
+      try { if (n.stop) n.stop(); } catch {}
+      try { if (n.disconnect) n.disconnect(); } catch {}
+    });
+    activeNodes = [];
+  }
+
+  function makeNoiseBuffer(ctx, type) {
+    const size = ctx.sampleRate * 3;
+    const buf = ctx.createBuffer(1, size, ctx.sampleRate);
+    const data = buf.getChannelData(0);
+    let last = 0;
+    for (let i = 0; i < size; i++) {
+      const white = Math.random() * 2 - 1;
+      if (type === 'brown') {
+        last = (last + 0.02 * white) / 1.02;
+        data[i] = last * 3.2;
+      } else {
+        data[i] = white * 0.55;
+      }
+    }
+    return buf;
+  }
+
+  function startAmbient(mode) {
+    stopAmbient();
+    if (mode === 'off') return;
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return;
+    if (!audioCtx) audioCtx = new AC();
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+    masterGain = audioCtx.createGain();
+    masterGain.gain.value = (Number(volEl?.value || 35) / 100) * 0.28;
+    masterGain.connect(audioCtx.destination);
+    activeNodes.push(masterGain);
+
+    if (mode === 'rain' || mode === 'ocean' || mode === 'hum') {
+      const src = audioCtx.createBufferSource();
+      src.buffer = makeNoiseBuffer(audioCtx, mode === 'rain' ? 'white' : 'brown');
+      src.loop = true;
+      const filter = audioCtx.createBiquadFilter();
+      filter.type = mode === 'rain' ? 'bandpass' : 'lowpass';
+      filter.frequency.value = mode === 'rain' ? 1150 : (mode === 'ocean' ? 380 : 160);
+      src.connect(filter);
+      if (mode === 'ocean') {
+        const waveGain = audioCtx.createGain();
+        waveGain.gain.value = 0.7;
+        const lfo = audioCtx.createOscillator();
+        const lfoGain = audioCtx.createGain();
+        lfo.frequency.value = 0.14;
+        lfoGain.gain.value = 0.35;
+        lfo.connect(lfoGain);
+        lfoGain.connect(waveGain.gain);
+        filter.connect(waveGain);
+        waveGain.connect(masterGain);
+        lfo.start();
+        activeNodes.push(lfo, lfoGain, waveGain);
+      } else {
+        filter.connect(masterGain);
+      }
+      src.start();
+      activeNodes.push(src, filter);
+    } else if (mode === 'binaural') {
+      const osc1 = audioCtx.createOscillator();
+      const osc2 = audioCtx.createOscillator();
+      const g = audioCtx.createGain();
+      osc1.type = 'sine';
+      osc2.type = 'sine';
+      osc1.frequency.value = 210;
+      osc2.frequency.value = 250;
+      g.gain.value = 0.22;
+      osc1.connect(g);
+      osc2.connect(g);
+      g.connect(masterGain);
+      osc1.start();
+      osc2.start();
+      activeNodes.push(osc1, osc2, g);
+    }
+  }
+
+  document.querySelectorAll('.ambient-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('.ambient-btn').forEach((b) => b.classList.remove('active'));
+      btn.classList.add('active');
+      startAmbient(btn.dataset.sound);
+    });
+  });
+
+  if (volEl) {
+    volEl.addEventListener('input', () => {
+      if (masterGain) masterGain.gain.value = (Number(volEl.value) / 100) * 0.28;
+    });
+  }
+  window.addEventListener('beforeunload', stopAmbient);
+})();
 </script>{% endblock %}

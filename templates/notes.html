@@ -1,8 +1,193 @@
 {% extends "base.html" %}
 {% block title %}Notes & To-Do{% endblock %}{% block breadcrumb %}Notes & To-Do{% endblock %}
 {% block content %}
-<div class="page-heading"><div><div class="eyebrow">CAPTURE IT, THEN MAKE IT HAPPEN</div><h1>Notes & to-do</h1><p>Keep useful thoughts close and small tasks moving.</p></div></div>
-<div class="notes-layout"><section class="notes-section"><div class="section-title"><div><h2>Sticky notes</h2><p>Your ideas, reminders and quick references.</p></div></div><article class="panel form-panel note-create"><form method="post" action="{{ url_for('notes.add_note') }}" class="note-form"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><label>Title<input name="title" maxlength="120" required placeholder="A thought to keep"></label><label>Note<textarea name="content" required rows="3" placeholder="Write a quick note..."></textarea></label><div class="note-form-bottom"><label>Card color<select name="color">{% for color in colors %}<option value="{{ color }}" style="background:{{ color }}">{{ color }}</option>{% endfor %}</select></label><button class="btn-small">+ Add note</button></div></form></article>
-{% if notes %}<div class="sticky-grid">{% for note in notes %}<article class="sticky-note" style="--note-color:{{ note.color }}"><div class="sticky-pin"></div><h3>{{ note.title }}</h3><p>{{ note.content }}</p><small>Edited {{ note.updated_at.strftime('%b %d') }}</small><div class="sticky-actions"><details class="action-details"><summary>Edit note</summary><form method="post" action="{{ url_for('notes.edit_note', note_id=note.id) }}" class="inline-edit"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><label>Title<input name="title" required maxlength="120" value="{{ note.title }}"></label><label>Content<textarea name="content" required rows="4">{{ note.content }}</textarea></label><label>Color<select name="color">{% for color in colors %}<option value="{{ color }}" {% if note.color == color %}selected{% endif %}>{{ color }}</option>{% endfor %}</select></label><button class="btn-small">Save note</button></form></details><form method="post" action="{{ url_for('notes.delete_note', note_id=note.id) }}" onsubmit="return confirm('Delete this note?')"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="delete-link">Delete</button></form></div></article>{% endfor %}</div>{% else %}<div class="empty-state panel"><span>▧</span><b>Make room for a good idea</b><small>Your sticky notes will live here.</small></div>{% endif %}</section>
-<section class="tasks-section"><div class="section-title"><div><h2>To-do list</h2><p>One finished task is one less thing to carry.</p></div></div><article class="panel task-create"><form method="post" action="{{ url_for('notes.add_task') }}" class="task-form"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><label>Task<input name="title" required maxlength="180" placeholder="What needs doing?"></label><div class="task-form-row"><label>Priority<select name="priority"><option>High</option><option selected>Medium</option><option>Low</option></select></label><label>Due date<input name="due_date" type="date"></label><button class="btn-primary">Add task</button></div></form></article><article class="panel task-board"><div class="task-board-heading"><b>Your tasks</b><span>{{ tasks|selectattr('is_completed','equalto',false)|list|length }} open</span></div>{% if tasks %}{% for task in tasks %}<div class="todo-card {{ 'done' if task.is_completed else '' }}"><form method="post" action="{{ url_for('notes.toggle_task', task_id=task.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="check-circle {{ 'checked' if task.is_completed else '' }}" aria-label="{{ 'Reopen' if task.is_completed else 'Complete' }} task">{{ '✓' if task.is_completed else '' }}</button></form><div class="todo-copy"><b>{{ task.title }}</b><small>{% if task.due_date %}Due {{ task.due_date.strftime('%b %d, %Y') }}{% else %}No deadline{% endif %}</small></div><span class="badge-priority {{ task.priority|lower }}">{{ task.priority }}</span><details class="action-details"><summary>···</summary><form method="post" action="{{ url_for('notes.edit_task', task_id=task.id) }}" class="inline-edit"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><label>Task<input name="title" value="{{ task.title }}" required></label><label>Priority<select name="priority">{% for priority in ['High','Medium','Low'] %}<option {% if task.priority == priority %}selected{% endif %}>{{ priority }}</option>{% endfor %}</select></label><label>Due date<input type="date" name="due_date" value="{{ task.due_date.isoformat() if task.due_date else '' }}"></label><button class="btn-small">Save task</button></form></details><form method="post" action="{{ url_for('notes.delete_task', task_id=task.id) }}" onsubmit="return confirm('Delete this task?')"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="delete-link">Delete</button></form></div>{% endfor %}{% else %}<div class="empty-state compact"><span>✓</span><b>Nothing on your list yet</b><small>Add a task when you're ready.</small></div>{% endif %}</article></section></div>
+<div class="page-heading">
+  <div>
+    <div class="eyebrow">CAPTURE IT, THEN MAKE IT HAPPEN</div>
+    <h1>Notes &amp; To-Do Workspace</h1>
+    <p>Search sticky notes instantly, color-code reminders, and filter your daily tasks by priority.</p>
+  </div>
+</div>
+
+<div class="notes-layout">
+  <section class="notes-section">
+    <div class="section-title">
+      <div><h2>Sticky Notes ({{ notes|length }})</h2><p>Your ideas, exam cheat sheets, and quick references.</p></div>
+      <input type="search" id="noteSearchInput" class="notes-search-input" placeholder="Search notes...">
+    </div>
+
+    <article class="panel form-panel note-create">
+      <form method="post" action="{{ url_for('notes.add_note') }}" class="note-form">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <label>Title
+          <input name="title" maxlength="120" required placeholder="A thought, formula, or quick reminder">
+        </label>
+        <label>Note
+          <textarea name="content" required rows="3" placeholder="Write a quick note..."></textarea>
+        </label>
+        <div class="note-form-bottom">
+          <div class="swatch-picker" role="radiogroup" aria-label="Sticky note color">
+            {% for color in colors %}
+            <label class="swatch-option" title="Pick color">
+              <input type="radio" name="color" value="{{ color }}" {% if loop.first %}checked{% endif %}>
+              <span class="swatch-dot" style="background:{{ color }}"></span>
+            </label>
+            {% endfor %}
+          </div>
+          <button class="btn-primary btn-small">+ Add Note</button>
+        </div>
+      </form>
+    </article>
+
+    {% if notes %}
+    <div class="sticky-grid" id="stickyGrid">
+      {% for note in notes %}
+      <article class="sticky-note" style="--note-color:{{ note.color }}" data-note-text="{{ (note.title ~ ' ' ~ note.content)|lower }}">
+        <div class="sticky-pin"></div>
+        <h3>{{ note.title }}</h3>
+        <p>{{ note.content }}</p>
+        <small>Edited {{ note.updated_at.strftime('%b %d') }}</small>
+        <div class="sticky-actions">
+          <button type="button" class="note-copy-btn" data-copy-text="{{ note.title }}&#10;{{ note.content }}" title="Copy note">Copy</button>
+          <details class="action-details">
+            <summary>Edit</summary>
+            <form method="post" action="{{ url_for('notes.edit_note', note_id=note.id) }}" class="inline-edit">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <label>Title<input name="title" required maxlength="120" value="{{ note.title }}"></label>
+              <label>Content<textarea name="content" required rows="4">{{ note.content }}</textarea></label>
+              <label>Color
+                <select name="color">
+                  {% for color in colors %}
+                  <option value="{{ color }}" {% if note.color == color %}selected{% endif %}>{{ color }}</option>
+                  {% endfor %}
+                </select>
+              </label>
+              <button class="btn-small">Save note</button>
+            </form>
+          </details>
+          <form method="post" action="{{ url_for('notes.delete_note', note_id=note.id) }}" onsubmit="return confirm('Delete this note?')">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button class="delete-link">Delete</button>
+          </form>
+        </div>
+      </article>
+      {% endfor %}
+    </div>
+    {% else %}
+    <div class="empty-state panel"><span>▧</span><b>Make room for a good idea</b><small>Your sticky notes will live here.</small></div>
+    {% endif %}
+  </section>
+
+  <section class="tasks-section">
+    <div class="section-title">
+      <div><h2>To-Do List</h2><p>One finished task is one less thing to carry.</p></div>
+    </div>
+
+    <article class="panel task-create">
+      <form method="post" action="{{ url_for('notes.add_task') }}" class="task-form">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <label>Task<input name="title" required maxlength="180" placeholder="What needs doing?"></label>
+        <div class="task-form-row">
+          <label>Priority
+            <select name="priority"><option>High</option><option selected>Medium</option><option>Low</option></select>
+          </label>
+          <label>Due date<input name="due_date" type="date"></label>
+          <button class="btn-primary">Add</button>
+        </div>
+      </form>
+    </article>
+
+    <article class="panel task-board">
+      <div class="task-board-heading">
+        <b>Your Tasks</b>
+        <span>{{ tasks|selectattr('is_completed','equalto',false)|list|length }} open</span>
+      </div>
+      {% if tasks %}
+      <div class="task-filter-pills">
+        <button type="button" class="task-filter-btn active" data-tfilter="all">All</button>
+        <button type="button" class="task-filter-btn" data-tfilter="open">Open</button>
+        <button type="button" class="task-filter-btn" data-tfilter="high">High Priority</button>
+        <button type="button" class="task-filter-btn" data-tfilter="done">Done</button>
+      </div>
+      {% for task in tasks %}
+      <div class="todo-card {{ 'done' if task.is_completed else '' }}" data-task-done="{{ '1' if task.is_completed else '0' }}" data-task-prio="{{ task.priority|lower }}">
+        <form method="post" action="{{ url_for('notes.toggle_task', task_id=task.id) }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button class="check-circle {{ 'checked' if task.is_completed else '' }}" aria-label="{{ 'Reopen' if task.is_completed else 'Complete' }} task">{{ '✓' if task.is_completed else '' }}</button>
+        </form>
+        <div class="todo-copy">
+          <b>{{ task.title }}</b>
+          <small>{% if task.due_date %}Due {{ task.due_date.strftime('%b %d, %Y') }}{% else %}No deadline{% endif %}</small>
+        </div>
+        <span class="badge-priority {{ task.priority|lower }}">{{ task.priority }}</span>
+        <details class="action-details">
+          <summary>···</summary>
+          <form method="post" action="{{ url_for('notes.edit_task', task_id=task.id) }}" class="inline-edit">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <label>Task<input name="title" value="{{ task.title }}" required></label>
+            <label>Priority
+              <select name="priority">
+                {% for priority in ['High','Medium','Low'] %}
+                <option {% if task.priority == priority %}selected{% endif %}>{{ priority }}</option>
+                {% endfor %}
+              </select>
+            </label>
+            <label>Due date<input type="date" name="due_date" value="{{ task.due_date.isoformat() if task.due_date else '' }}"></label>
+            <button class="btn-small">Save task</button>
+          </form>
+        </details>
+        <form method="post" action="{{ url_for('notes.delete_task', task_id=task.id) }}" onsubmit="return confirm('Delete this task?')">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button class="delete-link">Delete</button>
+        </form>
+      </div>
+      {% endfor %}
+      {% else %}
+      <div class="empty-state compact"><span>✓</span><b>Nothing on your list yet</b><small>Add a task when you're ready.</small></div>
+      {% endif %}
+    </article>
+  </section>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(() => {
+  const searchIn = document.getElementById("noteSearchInput");
+  if (searchIn) {
+    searchIn.addEventListener("input", () => {
+      const q = searchIn.value.trim().toLowerCase();
+      document.querySelectorAll("#stickyGrid .sticky-note").forEach((card) => {
+        card.style.display = !q || (card.dataset.noteText || "").includes(q) ? "" : "none";
+      });
+    });
+  }
+  document.querySelectorAll(".note-copy-btn").forEach((btn) => {
+    btn.addEventListener("click", async () => {
+      try {
+        await navigator.clipboard.writeText(btn.dataset.copyText || "");
+        const prev = btn.textContent;
+        btn.textContent = "Copied ✓";
+        setTimeout(() => { btn.textContent = prev; }, 1400);
+      } catch {}
+    });
+  });
+  document.querySelectorAll(".task-filter-btn").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      document.querySelectorAll(".task-filter-btn").forEach((b) => b.classList.remove("active"));
+      btn.classList.add("active");
+      const mode = btn.dataset.tfilter;
+      document.querySelectorAll(".todo-card").forEach((row) => {
+        const isDone = row.dataset.taskDone === "1";
+        const isHigh = row.dataset.taskPrio === "high";
+        let show = true;
+        if (mode === "open") show = !isDone;
+        else if (mode === "done") show = isDone;
+        else if (mode === "high") show = isHigh && !isDone;
+        row.style.display = show ? "" : "none";
+      });
+    });
+  });
+})();
+</script>
 {% endblock %}
