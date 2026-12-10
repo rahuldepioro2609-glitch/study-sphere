@@ -56,6 +56,7 @@ def _ensure_schema_columns():
             ("ai_feedback", "TEXT NOT NULL DEFAULT ''"),
         ],
     }
+    is_pg = db.engine.dialect.name == "postgresql"
     with db.engine.begin() as conn:
         for table, cols in migrations.items():
             if not inspector.has_table(table):
@@ -63,7 +64,11 @@ def _ensure_schema_columns():
             existing = {c["name"] for c in inspector.get_columns(table)}
             for col_name, col_def in cols:
                 if col_name not in existing:
-                    conn.execute(text(f"ALTER TABLE {table} ADD COLUMN {col_name} {col_def}"))
+                    ddl_def = col_def
+                    if is_pg:
+                        ddl_def = ddl_def.replace("BOOLEAN NOT NULL DEFAULT 1", "BOOLEAN NOT NULL DEFAULT TRUE")
+                        ddl_def = ddl_def.replace("BOOLEAN NOT NULL DEFAULT 0", "BOOLEAN NOT NULL DEFAULT FALSE")
+                    conn.execute(text(f'ALTER TABLE "{table}" ADD COLUMN "{col_name}" {ddl_def}'))
 
 
 def create_app(test_config=None):
