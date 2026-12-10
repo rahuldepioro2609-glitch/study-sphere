@@ -672,6 +672,113 @@ class StudySphereFlowTests(unittest.TestCase):
             self.assertEqual(pro_pdf.status_code, 200, rep)
             self.assertTrue(pro_pdf.data.startswith(b"%PDF"))
 
+    def test_ceo_admin_dashboard_and_exam_countdown(self):
+        # 1. Exam Countdown set & clear on Dashboard
+        target_exam = (date.today() + timedelta(days=12)).isoformat()
+        set_resp = self._post("/exam-countdown", {
+            "exam_name": "Semester Finals",
+            "next_exam_date": target_exam,
+        })
+        self.assertEqual(set_resp.status_code, 302)
+        dash_html = self.client.get("/dashboard").data
+        self.assertIn(b"Semester Finals", dash_html)
+        self.assertIn(b"12 days left", dash_html)
+
+        clear_resp = self._post("/exam-countdown", {"clear": "1"})
+        self.assertEqual(clear_resp.status_code, 302)
+        with self.app.app_context():
+            self.assertIsNone(User.query.filter_by(email="alex@example.test").first().next_exam_date)
+
+        # 2. Unauthenticated /admin/ redirects to dedicated /admin/login
+        self.app.config["ADMIN_EMAIL"] = "ceo@studysphere.in"
+        self.app.config["ADMIN_PASSWORD"] = "SuperSecretCEO#99"
+        admin_client = self.app.test_client()
+        redir = admin_client.get("/admin/", follow_redirects=False)
+        self.assertEqual(redir.status_code, 302)
+        self.assertIn("/admin/login", redir.headers["Location"])
+
+        # Wrong email/password fails with 401
+        login_csrf = self._csrf(admin_client, "/admin/login")
+        bad_login = admin_client.post("/admin/login", data={
+            "csrf_token": login_csrf,
+            "email": "ceo@studysphere.in",
+            "password": "wrongpassword",
+        })
+        self.assertEqual(bad_login.status_code, 401)
+
+        # 3. Correct ADMIN_EMAIL + ADMIN_PASSWORD unlocks CEO Admin Dashboard
+        ok_login = admin_client.post("/admin/login", data={
+            "csrf_token": login_csrf,
+            "email": "ceo@studysphere.in",
+            "password": "SuperSecretCEO#99",
+        }, follow_redirects=False)
+        self.assertEqual(ok_login.status_code, 302)
+        self.assertIn("/admin/", ok_login.headers["Location"])
+
+        other = self.app.test_client()
+        other_token = self._csrf(other, "/register")
+        self.assertEqual(other.post("/register", data={
+            "csrf_token": other_token,
+            "name": "Priya Campus",
+            "email": "priya@example.test",
+            "password": "securepass123",
+        }).status_code, 302)
+        with self.app.app_context():
+            priya_id = User.query.filter_by(email="priya@example.test").first().id
+
+        # Priya submits UPI UTR & a support ticket
+        priya_sub_token = self._csrf(other, "/subscription/")
+        utr_res = other.post(
+            "/subscription/submit-utr",
+            json={"plan_code": "yearly", "utr_number": "998877665544"},
+            headers={"X-CSRF-Token": priya_sub_token},
+        )
+        self.assertEqual(utr_res.status_code, 200)
+        self.assertEqual(self._post("/support", {
+            "category": "Billing",
+            "subject": "Verify my UTR",
+            "message": "Please activate my Yearly Pro plan.",
+        }, client=other).status_code, 302)
+
+        admin_page = admin_client.get("/admin/")
+        self.assertEqual(admin_page.status_code, 200)
+        self.assertIn(b"StudySphere CEO Dashboard", admin_page.data)
+        self.assertIn(b"998877665544", admin_page.data)
+
+        with self.app.app_context():
+            tx_id = PaymentTransaction.query.filter_by(gateway_payment_id="998877665544").first().id
+            ticket_id = SupportTicket.query.filter_by(subject="Verify my UTR").first().id
+
+        # Approve UTR from CEO Admin
+        admin_csrf = self._csrf(admin_client, "/admin/")
+        self.assertEqual(admin_client.post(f"/admin/verify/{tx_id}", data={
+            "csrf_token": admin_csrf, "action": "approve",
+        }).status_code, 302)
+        with self.app.app_context():
+            self.assertEqual(db.session.get(PaymentTransaction, tx_id).status, "PAID")
+
+        # Revoke & Re-grant Pro from CEO Admin
+        self.assertEqual(admin_client.post(f"/admin/users/{priya_id}/pro-toggle", data={
+            "csrf_token": admin_csrf, "action": "revoke",
+        }).status_code, 302)
+        self.assertEqual(admin_client.post(f"/admin/users/{priya_id}/pro-toggle", data={
+            "csrf_token": admin_csrf, "action": "grant",
+        }).status_code, 302)
+        with self.app.app_context():
+            active_sub = UserSubscription.query.filter_by(user_id=priya_id, status="ACTIVE").first()
+            self.assertIsNotNone(active_sub)
+
+        # Resolve ticket from CEO Admin
+        self.assertEqual(admin_client.post(f"/admin/tickets/{ticket_id}/resolve", data={
+            "csrf_token": admin_csrf,
+        }).status_code, 302)
+        with self.app.app_context():
+            self.assertEqual(db.session.get(SupportTicket, ticket_id).status, "Resolved")
+
+        # Logout locks /admin/ again
+        self.assertEqual(admin_client.post("/admin/logout", data={"csrf_token": admin_csrf}).status_code, 302)
+        self.assertEqual(admin_client.get("/admin/", follow_redirects=False).status_code, 302)
+
 
 if __name__ == "__main__":
     unittest.main()

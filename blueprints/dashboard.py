@@ -1,8 +1,9 @@
 from datetime import date, datetime, time, timedelta, timezone
 
-from flask import Blueprint, render_template
+from flask import Blueprint, flash, redirect, render_template, request, url_for
 from flask_login import current_user, login_required
 from sqlalchemy import case
+from common import commit_changes, parse_date
 from extensions import cache
 from models import FocusSession, Mark, StudyPlan, Subject, Task, TestAttempt, Topic, TopicMastery
 
@@ -115,4 +116,55 @@ def db_weekly_focus(user_id, today):
 @login_required
 def index():
     data = dashboard_data(current_user.id)
-    return render_template("dashboard.html", data=data, today=date.today())
+    today = date.today()
+    exam_countdown = None
+    if current_user.next_exam_date:
+        days_left = (current_user.next_exam_date - today).days
+        if days_left <= 0:
+            urgency = "urgent"
+            label = "Exam day!" if days_left == 0 else f"{abs(days_left)}d ago"
+            progress_pct = 100
+        elif days_left <= 7:
+            urgency = "urgent"
+            label = f"{days_left} day{'s' if days_left != 1 else ''} left"
+            progress_pct = min(98, max(78, 100 - days_left * 3))
+        elif days_left <= 21:
+            urgency = "soon"
+            label = f"{days_left} days left"
+            progress_pct = min(78, max(45, 100 - days_left * 2))
+        else:
+            urgency = "calm"
+            label = f"{days_left} days left"
+            progress_pct = max(12, min(45, 100 - days_left))
+        exam_countdown = {
+            "name": current_user.exam_name or "Upcoming Exam",
+            "date": current_user.next_exam_date,
+            "days_left": days_left,
+            "label": label,
+            "urgency": urgency,
+            "progress_pct": progress_pct,
+        }
+    return render_template("dashboard.html", data=data, today=today, exam_countdown=exam_countdown)
+
+
+@bp.post("/exam-countdown")
+@login_required
+def save_exam_countdown():
+    if request.form.get("clear") == "1":
+        current_user.exam_name = ""
+        current_user.next_exam_date = None
+        commit_changes()
+        flash("Exam countdown cleared.", "success")
+        return redirect(url_for("dashboard.index"))
+
+    exam_name = (request.form.get("exam_name") or "").strip()[:120]
+    exam_date = parse_date(request.form.get("next_exam_date"))
+    if not exam_date:
+        flash("Please choose a valid exam date.", "error")
+        return redirect(url_for("dashboard.index"))
+
+    current_user.exam_name = exam_name or "Semester Finals"
+    current_user.next_exam_date = exam_date
+    commit_changes()
+    flash(f"Exam countdown set for {current_user.exam_name} ({exam_date.strftime('%d %b %Y')}).", "success")
+    return redirect(url_for("dashboard.index"))

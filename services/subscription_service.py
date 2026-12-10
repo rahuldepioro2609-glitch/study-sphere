@@ -231,12 +231,15 @@ def check_and_consume_feature(user_id, feature_key, label=None):
 
 
 def is_admin_user(config, user):
+    from flask import has_request_context, session
+    if has_request_context() and session.get("ceo_admin_authenticated"):
+        return True
     if not user or not getattr(user, "is_authenticated", False):
         return False
     admin_email = (config.get("ADMIN_EMAIL") or "").strip().lower()
     if admin_email:
         return (user.email or "").strip().lower() == admin_email
-    return user.id == 1
+    return False
 
 
 def build_upi_intent(config, plan, note_suffix=""):

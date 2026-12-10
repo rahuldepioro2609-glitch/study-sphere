@@ -14,6 +14,42 @@
   </div>
 </section>
 
+<section class="panel exam-countdown-bar {{ 'exam-' ~ exam_countdown.urgency if exam_countdown else '' }}">
+  {% if exam_countdown %}
+  <div class="exam-countdown-main">
+    <div class="exam-countdown-badge">{{ exam_countdown.label }}</div>
+    <div class="exam-countdown-copy">
+      <b>🎯 {{ exam_countdown.name }}</b>
+      <small>Target Date: {{ exam_countdown.date.strftime('%d %b %Y') }} · Stay consistent with daily focus blocks</small>
+      <div class="progress-track exam-track"><span style="width:{{ exam_countdown.progress_pct }}%"></span></div>
+    </div>
+    <details class="exam-edit-details">
+      <summary class="btn-outline btn-small">Edit Exam</summary>
+      <form method="post" action="{{ url_for('dashboard.save_exam_countdown') }}" class="exam-inline-form">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="text" name="exam_name" value="{{ exam_countdown.name }}" placeholder="e.g. Semester Finals" maxlength="120" required>
+        <input type="date" name="next_exam_date" value="{{ exam_countdown.date.isoformat() }}" required>
+        <button class="btn-primary btn-small" type="submit">Save</button>
+        <button class="delete-link" type="submit" name="clear" value="1">Clear</button>
+      </form>
+    </details>
+  </div>
+  {% else %}
+  <div class="exam-countdown-setup">
+    <div>
+      <b>🎯 Exam Countdown</b>
+      <small>Set your next exam date to track remaining days and keep urgency front &amp; center.</small>
+    </div>
+    <form method="post" action="{{ url_for('dashboard.save_exam_countdown') }}" class="exam-inline-form">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="text" name="exam_name" placeholder="Exam name (e.g. Mid-Sem Finals)" maxlength="120" required>
+      <input type="date" name="next_exam_date" min="{{ today.isoformat() }}" required>
+      <button class="btn-primary btn-small" type="submit">Set Countdown</button>
+    </form>
+  </div>
+  {% endif %}
+</section>
+
 <div class="kpi-grid kpi-grid-modern">
   <article class="kpi-card kpi-featured">
     <div class="kpi-top-row">
@@ -168,8 +204,8 @@
 
   <article class="panel dash-depali-panel">
     <div class="panel-heading">
-      <div><h2>✦ Depali AI Assistant</h2><p>Personalized Gemini guidance</p></div>
-      <a class="small-link" href="{{ url_for('assistant.index') }}">Ask Depali →</a>
+      <div><h2>✦ {{ active_assistant.title }}</h2><p>{{ active_assistant.role }}</p></div>
+      <a class="small-link" href="{{ url_for('assistant.index') }}">Ask {{ active_assistant.name }} →</a>
     </div>
     {% if data.weak_names %}
       <p class="dash-depali-quote">Your priority weak topics are <b>{{ data.weak_names|join(', ') }}</b>. Would you like a focused revision plan or quick practice quiz?</p>

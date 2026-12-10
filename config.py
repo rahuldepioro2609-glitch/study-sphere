@@ -53,5 +53,6 @@ class Config:
     SMTP_USE_TLS = os.environ.get("SMTP_USE_TLS", "1").strip() != "0"
     UPI_ID = os.environ.get("UPI_ID", "studysphere@upi").strip()
     UPI_PAYEE_NAME = os.environ.get("UPI_PAYEE_NAME", "StudySphere").strip()
-    ADMIN_EMAIL = os.environ.get("ADMIN_EMAIL", "").strip().lower()
+    ADMIN_EMAIL = os.environ.get("ADMIN_EMAIL", "admin@studysphere.in").strip().lower()
+    ADMIN_PASSWORD = os.environ.get("ADMIN_PASSWORD", "StudySphere@CEO2026").strip()
 

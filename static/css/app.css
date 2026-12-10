@@ -524,3 +524,36 @@ html[data-theme=dark] .opt-wrong{background:#7f1d1d55;color:#fecaca}
   .depali-widget{right:14px;bottom:14px}
 }
 
+/* === CEO Admin & Exam Countdown Widget === */
+.side-nav a .side-admin-tag{width:auto;min-width:18px;margin-left:auto;background:#ef4444;color:#fff;font-size:9.5px;font-weight:800;line-height:1.25;padding:2px 7px;border-radius:99px;flex-shrink:0}
+.exam-countdown-bar{margin-bottom:18px;padding:16px 20px;background:linear-gradient(115deg,var(--surface),var(--lavender));border:1px solid #c7d2fe}
+.exam-countdown-bar.exam-urgent{border-color:#fca5a5;background:linear-gradient(115deg,var(--surface),#fef2f2)}
+.exam-countdown-bar.exam-soon{border-color:#fcd34d;background:linear-gradient(115deg,var(--surface),#fffbeb)}
+html[data-theme=dark] .exam-countdown-bar.exam-urgent{background:linear-gradient(115deg,var(--surface),#7f1d1d33);border-color:#991b1b}
+html[data-theme=dark] .exam-countdown-bar.exam-soon{background:linear-gradient(115deg,var(--surface),#78350f33);border-color:#92400e}
+.exam-countdown-main,.exam-countdown-setup{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}
+.exam-countdown-badge{background:linear-gradient(135deg,#6366f1,#4f46e5);color:#fff;font:800 15px Manrope;padding:10px 16px;border-radius:12px;white-space:nowrap;flex-shrink:0}
+.exam-urgent .exam-countdown-badge{background:linear-gradient(135deg,#ef4444,#dc2626)}
+.exam-soon .exam-countdown-badge{background:linear-gradient(135deg,#f59e0b,#d97706)}
+.exam-countdown-copy{flex:1;min-width:220px}
+.exam-countdown-copy b,.exam-countdown-setup b{display:block;font-size:14.5px;color:var(--text)}
+.exam-countdown-copy small,.exam-countdown-setup small{display:block;font-size:11.5px;color:var(--muted);margin-top:2px}
+.exam-track{margin-top:8px;max-width:420px}
+.exam-inline-form{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0}
+.exam-inline-form input{min-height:34px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--text);padding:6px 10px;font-size:12px}
+.exam-edit-details{position:relative}
+.exam-edit-details summary{list-style:none}
+.exam-edit-details summary::-webkit-details-marker{display:none}
+.exam-edit-details[open] .exam-inline-form{margin-top:10px}
+
+.admin-kpis{margin-bottom:18px}
+.admin-utr-panel{border:1.5px solid #c7d2fe}
+.admin-action-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.admin-insights-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:16px}
+.admin-insights-grid>*{min-width:0}
+.admin-mentor-list{display:grid;gap:12px}
+.admin-mentor-row{display:flex;align-items:center;gap:12px}
+.admin-bar-body{flex:1;min-width:0}
+.admin-demand-list .goal-stat:first-child{border-top:0;padding-top:4px}
+@media(max-width:860px){.admin-insights-grid{grid-template-columns:1fr}}
+

@@ -33,6 +33,8 @@ def _ensure_schema_columns():
             ("notifications_enabled", "BOOLEAN NOT NULL DEFAULT 1"),
             ("privacy_hide_email", "BOOLEAN NOT NULL DEFAULT 0"),
             ("preferred_assistant", "VARCHAR(30) NOT NULL DEFAULT 'depali'"),
+            ("exam_name", "VARCHAR(120) NOT NULL DEFAULT ''"),
+            ("next_exam_date", "DATE"),
         ],
         "topic": [
             ("unit_name", "VARCHAR(120) NOT NULL DEFAULT 'Unit 1'"),
@@ -71,12 +73,12 @@ def create_app(test_config=None):
     cache.init_app(app)
 
     from blueprints import (
-        ai_test, analytics, assistant, auth, dashboard, focus,
+        admin, ai_test, analytics, assistant, auth, dashboard, focus,
         marks, notes, planner, reports, settings, subscription, syllabus,
     )
     for module in (
         auth, dashboard, marks, planner, syllabus, ai_test,
-        assistant, focus, notes, analytics, reports, subscription, settings,
+        assistant, focus, notes, analytics, reports, subscription, settings, admin,
     ):
         app.register_blueprint(module.bp)
 
@@ -94,10 +96,13 @@ def create_app(test_config=None):
 
     @app.context_processor
     def inject_template_values():
+        from flask import session as flask_session
         from services.ai_engine import AI_ASSISTANTS, get_assistant_profile
         sub_state = None
         feature_limits = None
         active_assistant = get_assistant_profile("depali")
+        admin_flag = bool(flask_session.get("ceo_admin_authenticated"))
+        pending_utr_count = 0
         if current_user.is_authenticated:
             from services.subscription_service import (
                 get_feature_limits_summary,
@@ -109,6 +114,9 @@ def create_app(test_config=None):
                 is_premium=sub_state["is_premium"],
             )
             active_assistant = get_assistant_profile(getattr(current_user, "preferred_assistant", "depali"))
+        if admin_flag:
+            from models import PaymentTransaction
+            pending_utr_count = PaymentTransaction.query.filter_by(gateway="upi", status="PENDING").count()
         return {
             "csrf_token": csrf_token,
             "current_year": date.today().year,
@@ -116,6 +124,8 @@ def create_app(test_config=None):
             "feature_limits": feature_limits,
             "active_assistant": active_assistant,
             "ai_assistants": AI_ASSISTANTS,
+            "is_admin": admin_flag,
+            "pending_utr_count": pending_utr_count,
         }
 
     @app.after_request

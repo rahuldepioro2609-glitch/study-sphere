@@ -1,0 +1,257 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="csrf-token" content="{{ csrf_token() }}">
+  <title>CEO Admin · StudySphere</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@500;600;700;800&display=swap" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="{{ url_for('static', filename='css/app.css', v='12') }}" rel="stylesheet">
+</head>
+<body>
+<header class="topbar" style="padding:0 28px;">
+  <div class="crumb"><b>🛡️ StudySphere CEO Admin</b> <span>/</span> {{ admin_email }}</div>
+  <div class="top-actions">
+    <a class="btn-outline btn-small" href="{{ url_for('home') }}">Student App</a>
+    <form method="post" action="{{ url_for('admin.logout') }}" style="margin:0;">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button type="submit" class="btn-primary btn-small">Logout Admin</button>
+    </form>
+  </div>
+</header>
+
+<section class="page-content" style="max-width:1360px;">
+  {% with messages = get_flashed_messages(with_categories=true) %}
+    {% if messages %}
+      <div class="flash-stack">
+        {% for category, message in messages %}
+          <div class="flash {{ category }}">{{ message }}<button type="button" class="flash-close" onclick="this.parentElement.remove()">×</button></div>
+        {% endfor %}
+      </div>
+    {% endif %}
+  {% endwith %}
+
+  <div class="page-heading">
+    <div>
+      <div class="eyebrow">EXECUTIVE OPERATIONS · ADMIN ONLY</div>
+      <h1>StudySphere CEO Dashboard</h1>
+      <p>Live revenue, UPI UTR approvals, user growth, AI Mentor adoption &amp; Pro upgrade funnel.</p>
+    </div>
+  </div>
+
+  <div class="analytics-kpis admin-kpis">
+    <article class="mini-kpi">
+      <small>Total Students</small>
+      <b>{{ kpis.total_users }}</b>
+      <span>Registered accounts</span>
+    </article>
+    <article class="mini-kpi">
+      <small>Active Pro Users</small>
+      <b>{{ kpis.active_pro }} <i>({{ kpis.conversion_rate }}%)</i></b>
+      <span class="positive">Free-to-Pro conversion</span>
+    </article>
+    <article class="mini-kpi">
+      <small>Verified Revenue</small>
+      <b>₹{{ kpis.total_revenue }}</b>
+      <span>Est. MRR: ₹{{ kpis.estimated_mrr }}/mo</span>
+    </article>
+    <article class="mini-kpi">
+      <small>Pending UPI UTRs</small>
+      <b class="{{ 'negative' if kpis.pending_utrs > 0 else 'positive' }}">{{ kpis.pending_utrs }}</b>
+      <span>{{ kpis.open_tickets }} open support ticket(s)</span>
+    </article>
+  </div>
+
+  <section class="panel table-panel admin-utr-panel">
+    <div class="panel-heading">
+      <div>
+        <h2>UPI UTR Verification Queue</h2>
+        <p>Approve verified 12-digit UTRs to instantly unlock Pro &amp; notify the student by email.</p>
+      </div>
+      <span class="pill {{ 'pale-green' if kpis.pending_utrs == 0 else '' }}">{{ kpis.pending_utrs }} pending</span>
+    </div>
+    {% if pending_verifications %}
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>Student</th>
+          <th>Plan</th>
+          <th>Amount</th>
+          <th>12-Digit UTR</th>
+          <th>Submitted</th>
+          <th>Action</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for item in pending_verifications %}
+        <tr>
+          <td><b>{{ item.user_name }}</b><span class="table-sub">{{ item.user_email }}</span></td>
+          <td>{{ item.plan_name }}</td>
+          <td><b>₹{{ item.tx.amount }}</b></td>
+          <td><code>{{ item.tx.gateway_payment_id or '—' }}</code></td>
+          <td>{{ item.tx.created_at.strftime('%d %b %Y, %H:%M') }}</td>
+          <td>
+            <div class="admin-action-row">
+              <form method="post" action="{{ url_for('admin.verify_utr', tx_id=item.tx.id) }}" class="inline-form">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <input type="hidden" name="action" value="approve">
+                <button class="btn-small" type="submit">✓ Approve Pro</button>
+              </form>
+              <form method="post" action="{{ url_for('admin.verify_utr', tx_id=item.tx.id) }}" class="inline-form">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <input type="hidden" name="action" value="reject">
+                <input type="hidden" name="reason" value="UTR not matched in bank statement">
+                <button class="delete-link" type="submit">✕ Reject</button>
+              </form>
+            </div>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    {% else %}
+    <div class="empty-state compact">
+      <span>✓</span>
+      <b>All UPI UTR payments verified</b>
+      <small>New student UTR submissions will appear here automatically for 1-click approval.</small>
+    </div>
+    {% endif %}
+  </section>
+
+  <div class="admin-insights-grid">
+    <article class="panel">
+      <div class="panel-heading">
+        <div><h2>AI Mentor Adoption</h2><p>Which mentor students prefer most</p></div>
+      </div>
+      <div class="admin-mentor-list">
+        {% for m in mentor_stats %}
+        <div class="admin-mentor-row">
+          <span class="drawer-mini-avatar">
+            <img src="{{ m.avatar }}" alt="{{ m.name }}" onerror="this.style.display='none';this.nextElementSibling.style.display='grid';">
+            <span class="mentor-avatar-fallback" style="display:none;background:{{ m.accent }}">{{ m.name[:1] }}</span>
+          </span>
+          <div class="admin-bar-body">
+            <div class="subject-progress-head">
+              <b>{{ m.name }}</b>
+              <small>{{ m.count }} student(s) · {{ m.pct }}%</small>
+            </div>
+            <div class="progress-track"><span style="width:{{ m.pct }}%;background:{{ m.accent }}"></span></div>
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+    </article>
+
+    <article class="panel">
+      <div class="panel-heading">
+        <div><h2>Pro Upgrade Demand Funnel</h2><p>Users hitting the 2-use free limit per Pro feature</p></div>
+      </div>
+      <div class="admin-demand-list">
+        {% for f in feature_demand %}
+        <div class="goal-stat">
+          <span>{{ f.label }}</span>
+          <b>{{ f.hits }} limit hit(s)</b>
+        </div>
+        {% endfor %}
+      </div>
+    </article>
+  </div>
+
+  <section class="panel table-panel">
+    <div class="panel-heading">
+      <div><h2>Recent Students &amp; Pro Access</h2><p>Latest 30 signups · Grant 30-day Pro for campus ambassadors or support</p></div>
+    </div>
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>Student</th>
+          <th>Course / Semester</th>
+          <th>AI Mentor</th>
+          <th>Subjects</th>
+          <th>Plan</th>
+          <th>Quick Control</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for row in users_list %}
+        <tr>
+          <td><b>{{ row.user.name }}</b><span class="table-sub">{{ row.user.email }}</span></td>
+          <td>{{ row.user.course }}<span class="table-sub">{{ row.user.semester }}</span></td>
+          <td>{{ row.user.preferred_assistant|capitalize }}</td>
+          <td>{{ row.subjects_count }}</td>
+          <td>
+            {% if row.is_premium %}
+            <span class="status-tag completed">{{ row.plan_name }} ({{ row.days_remaining }}d)</span>
+            {% else %}
+            <span class="status-tag">Free</span>
+            {% endif %}
+          </td>
+          <td>
+            <form method="post" action="{{ url_for('admin.toggle_user_pro', user_id=row.user.id) }}" class="inline-form">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              {% if row.is_premium %}
+              <input type="hidden" name="action" value="revoke">
+              <button class="delete-link" type="submit">Revoke Pro</button>
+              {% else %}
+              <input type="hidden" name="action" value="grant">
+              <button class="btn-small" type="submit">Grant 30d Pro</button>
+              {% endif %}
+            </form>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </section>
+
+  <section class="panel table-panel">
+    <div class="panel-heading">
+      <div><h2>Student Support Tickets</h2><p>Latest 15 issues submitted via Help &amp; Support</p></div>
+    </div>
+    {% if tickets %}
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>#</th>
+          <th>Category</th>
+          <th>Subject &amp; Message</th>
+          <th>Status</th>
+          <th>Action</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for t in tickets %}
+        <tr>
+          <td>#{{ t.id }}</td>
+          <td>{{ t.category }}</td>
+          <td><b>{{ t.subject }}</b><span class="table-sub">{{ t.message[:120] }}</span></td>
+          <td><span class="status-tag {{ 'completed' if t.status == 'Resolved' else 'pending' }}">{{ t.status }}</span></td>
+          <td>
+            {% if t.status != 'Resolved' %}
+            <form method="post" action="{{ url_for('admin.resolve_ticket', ticket_id=t.id) }}" class="inline-form">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <button class="btn-small" type="submit">Mark Resolved</button>
+            </form>
+            {% else %}
+            <span class="table-sub">Done</span>
+            {% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    {% else %}
+    <div class="empty-state compact">
+      <span>✓</span>
+      <b>No support tickets yet</b>
+      <small>Student queries from Help &amp; Support will show up here.</small>
+    </div>
+    {% endif %}
+  </section>
+
+  <footer class="footer">© {{ current_year }} StudySphere <span>CEO Admin Console</span></footer>
+</section>
+</body>
+</html>

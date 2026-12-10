@@ -28,6 +28,8 @@ class User(UserMixin, db.Model):
     notifications_enabled = db.Column(db.Boolean, default=True, nullable=False)
     privacy_hide_email = db.Column(db.Boolean, default=False, nullable=False)
     preferred_assistant = db.Column(db.String(30), default="depali", nullable=False)
+    exam_name = db.Column(db.String(120), default="", nullable=False)
+    next_exam_date = db.Column(db.Date, nullable=True)
     created_at = db.Column(db.DateTime(timezone=True), default=utcnow, nullable=False)
 
     subjects = db.relationship("Subject", back_populates="user", cascade="all, delete-orphan")

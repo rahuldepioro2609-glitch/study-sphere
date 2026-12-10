@@ -113,3 +113,81 @@ def send_login_email(app, user_name, user_email, ip_address="", user_agent="", i
     thread = threading.Thread(target=_deliver_email, args=(smtp_cfg, msg), daemon=True)
     thread.start()
     return True
+
+
+def send_subscription_status_email(
+    app,
+    user_name,
+    user_email,
+    plan_name,
+    amount,
+    utr_number,
+    approved=True,
+    reason="",
+):
+    """Notify student asynchronously when their UPI UTR payment is approved or rejected."""
+    if app.config.get("TESTING"):
+        return False
+    if not is_smtp_configured(app.config):
+        return False
+
+    smtp_cfg = {
+        "host": app.config["SMTP_HOST"],
+        "port": int(app.config.get("SMTP_PORT", 587)),
+        "user": app.config["SMTP_USER"],
+        "password": app.config["SMTP_PASSWORD"],
+        "use_tls": bool(app.config.get("SMTP_USE_TLS", True)),
+    }
+    sender = app.config.get("SMTP_FROM") or f"StudySphere <{smtp_cfg['user']}>"
+    msg = EmailMessage()
+    msg["From"] = sender
+    msg["To"] = user_email
+
+    if approved:
+        msg["Subject"] = f"StudySphere Pro Activated — {plan_name}"
+        heading = "Your StudySphere Pro Is Live!"
+        intro = (
+            f"Your UPI payment of INR {amount} (UTR: {utr_number}) has been verified. "
+            "Unlimited AI Mentors, AI Quizzes, Smart Planner, PDF Reports, and Syllabus Import are now unlocked."
+        )
+        plain = (
+            f"Hi {user_name},\n\n{intro}\n\n"
+            f"Plan: {plan_name}\nAmount: INR {amount}\nUTR: {utr_number}\n\n"
+            "— StudySphere Team"
+        )
+    else:
+        detail = reason or "UTR could not be matched with our UPI statement."
+        msg["Subject"] = "StudySphere UPI Verification Update"
+        heading = "UPI Payment Needs Attention"
+        intro = (
+            f"We could not verify your UPI UTR {utr_number} for {plan_name} (INR {amount}). "
+            f"Reason: {detail} Please re-check your 12-digit UTR or contact Help & Support."
+        )
+        plain = (
+            f"Hi {user_name},\n\n{intro}\n\n"
+            "— StudySphere Team"
+        )
+
+    html = f"""
+    <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; max-width: 560px; margin: 0 auto; padding: 24px; color: #1e293b;">
+      <div style="background: linear-gradient(135deg, #4f46e5, #7c3aed); color: #ffffff; padding: 20px 24px; border-radius: 14px 14px 0 0;">
+        <div style="font-size: 13px; letter-spacing: 0.08em; text-transform: uppercase; opacity: 0.9;">StudySphere Billing</div>
+        <h2 style="margin: 6px 0 0; font-size: 20px;">{heading}</h2>
+      </div>
+      <div style="background: #ffffff; border: 1px solid #e2e8f0; border-top: none; padding: 22px 24px; border-radius: 0 0 14px 14px;">
+        <p style="margin: 0 0 14px;">Hi <strong>{user_name}</strong>,</p>
+        <p style="margin: 0 0 18px; line-height: 1.55;">{intro}</p>
+        <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px; padding: 14px 16px; font-size: 13px; line-height: 1.7;">
+          <div><strong>Plan:</strong> {plan_name}</div>
+          <div><strong>Amount:</strong> INR {amount}</div>
+          <div><strong>UPI UTR:</strong> {utr_number}</div>
+        </div>
+      </div>
+    </div>
+    """
+    msg.set_content(plain)
+    msg.add_alternative(html, subtype="html")
+
+    thread = threading.Thread(target=_deliver_email, args=(smtp_cfg, msg), daemon=True)
+    thread.start()
+    return True

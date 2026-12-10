@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="csrf-token" content="{{ csrf_token() }}">
+  <title>CEO Admin Login · StudySphere</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@500;600;700;800&display=swap" rel="stylesheet">
+  <link href="{{ url_for('static', filename='css/app.css', v='12') }}" rel="stylesheet">
+</head>
+<body>
+<div class="auth-layout" style="background:radial-gradient(circle at 20% 20%,#e0e7ff 0,transparent 40%),linear-gradient(135deg,#0f172a 0%,#1e1b4b 55%,#312e81 100%);">
+  <div class="auth-card" style="text-align:left;">
+    <div style="text-align:center;">
+      <div class="auth-emblem">🛡️</div>
+      <h1>StudySphere CEO Admin</h1>
+      <p>Sign in with your dedicated admin email &amp; password to manage UPI UTRs, revenue &amp; students.</p>
+    </div>
+
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% if messages %}
+        <div class="flash-stack">
+          {% for category, message in messages %}
+            <div class="flash {{ category }}">{{ message }}</div>
+          {% endfor %}
+        </div>
+      {% endif %}
+    {% endwith %}
+
+    <form method="post" action="{{ url_for('admin.login') }}" class="form-stack">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <label>
+        Admin Email
+        <input type="email" name="email" value="{{ entered_email or '' }}" placeholder="admin@studysphere.in" required autocomplete="username">
+      </label>
+      <label>
+        Admin Password
+        <input type="password" name="password" placeholder="Enter admin password" required autocomplete="current-password">
+      </label>
+      <button type="submit" class="btn-primary wide auth-submit-btn">Unlock CEO Dashboard →</button>
+    </form>
+
+    <div class="auth-switch" style="text-align:center;">
+      <a href="{{ url_for('home') }}">← Back to StudySphere</a>
+    </div>
+  </div>
+</div>
+</body>
+</html>
