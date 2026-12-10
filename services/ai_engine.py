@@ -639,3 +639,171 @@ def ask_depali_assistant(user_message, student_context, history=None, assistant_
         f"- **Your Current Focus:** {', '.join((weak_topics or pending_topics)[:3]) or 'Add a subject in Syllabus to personalize further'}.\n\n"
         "Live Google Gemini answers ke liye environment me `GEMINI_API_KEY` set kar dein."
     ), f"{m_name} AI · Smart Mode"
+
+
+def extract_document_text(file_storage):
+    """Extract clean text from uploaded PDF, TXT, or MD notes/PYQ files."""
+    if not file_storage or not getattr(file_storage, "filename", ""):
+        return "", ""
+    filename = str(file_storage.filename).strip()[:160]
+    lower = filename.lower()
+    raw_bytes = file_storage.read(6_000_000)  # 6 MB cap
+    if not raw_bytes:
+        return "", filename
+
+    if lower.endswith(".pdf") or raw_bytes.startswith(b"%PDF"):
+        # Primary: pypdf if installed
+        try:
+            from io import BytesIO
+            from pypdf import PdfReader
+            reader = PdfReader(BytesIO(raw_bytes))
+            parts = []
+            for page in reader.pages[:40]:
+                txt = (page.extract_text() or "").strip()
+                if txt:
+                    parts.append(txt)
+            extracted = "\n\n".join(parts).strip()
+            if extracted:
+                return extracted[:20000], filename
+        except Exception:
+            pass
+        # Pure-Python fallback for simple uncompressed text PDFs
+        chunks = re.findall(rb"\(([^()]{3,200})\)\s*Tj", raw_bytes)
+        if chunks:
+            decoded = " ".join(c.decode("latin-1", errors="ignore") for c in chunks)
+            decoded = re.sub(r"\s+", " ", decoded).strip()
+            if len(decoded) >= 30:
+                return decoded[:20000], filename
+        return "", filename
+
+    # Plain text / markdown / csv
+    try:
+        text = raw_bytes.decode("utf-8")
+    except UnicodeDecodeError:
+        text = raw_bytes.decode("latin-1", errors="ignore")
+    return text.strip()[:20000], filename
+
+
+def _fallback_exam_pack(title, raw_text, doc_type, subject_name, mentor):
+    lines = [
+        re.sub(r"^(?:[-*•]+|\d+[.)])\s*", "", ln).strip()
+        for ln in (raw_text or "").splitlines()
+        if len(ln.strip()) >= 8
+    ]
+    sentences = [
+        s.strip()
+        for s in re.split(r"(?<=[.!?])\s+|\n+", raw_text or "")
+        if len(s.strip()) >= 18
+    ]
+    key_points = []
+    for item in (lines + sentences):
+        clean = item[:180]
+        if clean and clean not in key_points:
+            key_points.append(clean)
+        if len(key_points) >= 7:
+            break
+    if not key_points:
+        key_points = [
+            f"Core fundamentals and definitions of {title}.",
+            f"Key formulas, diagrams, and step-by-step derivations in {subject_name or title}.",
+            "Common exam edge cases and frequent mistakes to avoid.",
+        ]
+
+    expected_questions = []
+    for idx, pt in enumerate(key_points[:6], start=1):
+        marks = "10M" if idx <= 2 else "5M"
+        snippet = pt.rstrip(".?!")
+        expected_questions.append({
+            "q": f"Explain in detail: {snippet}?" if doc_type != "PYQ" else f"[High-Yield PYQ #{idx}] Discuss {snippet} with an example.",
+            "marks": marks,
+            "answer": f"Define the core concept clearly, write the standard rule/formula, and illustrate '{snippet[:90]}' with a neat diagram or solved example.",
+        })
+
+    mcqs = []
+    for idx, pt in enumerate(key_points[:5], start=1):
+        short_pt = pt[:110].rstrip(".")
+        mcqs.append({
+            "id": idx,
+            "question": f"Which statement accurately reflects this key concept from '{title}'?",
+            "options": [
+                short_pt,
+                f"It is completely unrelated to {subject_name or title}.",
+                "It only applies when all constraints are ignored.",
+                "None of the core principles apply in exam problems.",
+            ],
+            "correct_index": 0,
+            "explanation": f"Directly covered in your uploaded {doc_type.lower()}: {short_pt}.",
+        })
+
+    tip = (
+        f"{mentor['name']}'s Exam Tip: Pehle 1-Page Cheat Sheet 2 baar revise karo, "
+        f"phir 10M expected questions ke key points likh kar practice karo."
+    )
+    return {
+        "cheat_sheet": key_points,
+        "expected_questions": expected_questions,
+        "mcqs": mcqs,
+        "study_tip": tip,
+    }, f"{mentor['name']} AI · Smart Analyzer"
+
+
+def generate_exam_pack(title, raw_text, doc_type="Notes", subject_name="", assistant_key="depali"):
+    """Generate 1-Page Cheat Sheet, Expected Exam Questions, and 5 Practice MCQs from notes/PYQ."""
+    mentor = get_assistant_profile(assistant_key)
+    cleaned = (raw_text or "").strip()
+    if not cleaned:
+        return _fallback_exam_pack(title, "", doc_type, subject_name, mentor)
+
+    prompt = (
+        f"You are {mentor['name']}, a {mentor['persona']} inside StudySphere.\n"
+        f"Analyze the following university {doc_type} titled '{title}' "
+        f"{f'for subject {subject_name}' if subject_name else ''}.\n"
+        "Return ONLY a JSON object with exact keys:\n"
+        '- "cheat_sheet": array of 6 to 8 concise, high-yield bullet strings (formulas, definitions, key rules)\n'
+        '- "expected_questions": array of 6 objects with keys "q" (exam question string), "marks" ("5M" or "10M"), "answer" (concise 2-3 sentence model answer)\n'
+        '- "mcqs": array of 5 objects with keys "question" (string), "options" (array of 4 strings), "correct_index" (0-3), "explanation" (1 sentence)\n'
+        '- "study_tip": 1 concise personalized exam tip string (under 30 words)\n\n'
+        f"SOURCE CONTENT:\n{cleaned[:10000]}"
+    )
+
+    ai_data = _call_gemini_json(prompt, timeout=24)
+    if isinstance(ai_data, dict):
+        cheat_sheet = [str(x).strip()[:240] for x in (ai_data.get("cheat_sheet") or []) if str(x).strip()][:10]
+        raw_eqs = ai_data.get("expected_questions") or []
+        expected_questions = []
+        for item in raw_eqs[:10]:
+            if isinstance(item, dict) and str(item.get("q") or "").strip():
+                expected_questions.append({
+                    "q": str(item.get("q")).strip()[:260],
+                    "marks": str(item.get("marks") or "5M").strip()[:10],
+                    "answer": str(item.get("answer") or "Review key steps and examples.").strip()[:500],
+                })
+        raw_mcqs = ai_data.get("mcqs") or []
+        mcqs = []
+        for idx, item in enumerate(raw_mcqs[:5], start=1):
+            if not isinstance(item, dict):
+                continue
+            opts = item.get("options") or []
+            try:
+                c_idx = int(item.get("correct_index"))
+            except (TypeError, ValueError):
+                continue
+            q_txt = str(item.get("question") or "").strip()
+            if q_txt and len(opts) == 4 and 0 <= c_idx <= 3:
+                mcqs.append({
+                    "id": idx,
+                    "question": q_txt[:260],
+                    "options": [str(o).strip()[:160] for o in opts],
+                    "correct_index": c_idx,
+                    "explanation": str(item.get("explanation") or "Review this concept in your cheat sheet.").strip()[:260],
+                })
+        study_tip = str(ai_data.get("study_tip") or "").strip()[:240]
+        if cheat_sheet and expected_questions and mcqs:
+            return {
+                "cheat_sheet": cheat_sheet,
+                "expected_questions": expected_questions,
+                "mcqs": mcqs,
+                "study_tip": study_tip or f"{mentor['name']}'s Tip: Revise the cheat sheet and attempt all 5 MCQs before exams.",
+            }, f"{mentor['name']} AI · Gemini"
+
+    return _fallback_exam_pack(title, cleaned, doc_type, subject_name, mentor)

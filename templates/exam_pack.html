@@ -1,0 +1,174 @@
+{% extends "base.html" %}
+{% block title %}AI Exam Pack{% endblock %}{% block breadcrumb %}AI Exam Pack{% endblock %}
+{% block content %}
+<div class="page-heading">
+  <div>
+    <div class="eyebrow">PDF NOTES &amp; PYQ ANALYZER · POWERED BY {{ active_assistant.name|upper }} AI</div>
+    <h1>AI Exam Pack Generator</h1>
+    <p>Upload class PDF notes or a Previous Year Question Paper — get a 1-Page Cheat Sheet, Expected Questions &amp; Quick MCQs in seconds.</p>
+  </div>
+  <div class="heading-actions">
+    {% if feature_limits and not feature_limits.exam_pack.is_premium %}
+    <button type="button" class="pill pale-green" style="border:0;cursor:pointer;" onclick="window.openStudySphereUpgrade && window.openStudySphereUpgrade()">
+      {{ feature_limits.exam_pack.remaining }}/{{ feature_limits.exam_pack.limit }} free packs left · Upgrade
+    </button>
+    {% endif %}
+    <a class="btn-outline" href="{{ url_for('assistant.index') }}">Ask {{ active_assistant.name }} →</a>
+  </div>
+</div>
+
+<div class="exampack-layout">
+  <section class="panel">
+    <div class="panel-heading">
+      <div>
+        <h2>Upload Notes / PYQ Paper</h2>
+        <p>Supports PDF, TXT, Markdown files or direct paste</p>
+      </div>
+    </div>
+    <form method="post" action="{{ url_for('exam_pack.generate') }}" enctype="multipart/form-data" class="form-stack">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div class="form-grid">
+        <label>
+          Pack Title
+          <input type="text" name="title" placeholder="e.g. DBMS Unit 3 Normalization Notes" maxlength="160">
+        </label>
+        <label>
+          Document Type
+          <select name="doc_type">
+            <option value="Notes">Class Notes / Lecture PDF</option>
+            <option value="PYQ">Previous Year Question Paper (PYQ)</option>
+          </select>
+        </label>
+        <label class="full">
+          Link Subject (Optional)
+          <select name="subject_id">
+            <option value="">General / No specific subject</option>
+            {% for sub in subjects %}
+            <option value="{{ sub.id }}">{{ sub.name }}{% if sub.code %} ({{ sub.code }}){% endif %}</option>
+            {% endfor %}
+          </select>
+        </label>
+        <label class="full">
+          Upload PDF / TXT File
+          <input type="file" name="document_file" accept=".pdf,.txt,.md">
+          <small>Max 6 MB · Text-based PDFs &amp; .txt/.md files supported</small>
+        </label>
+        <label class="full">
+          Or Paste Notes / PYQ Questions
+          <textarea name="source_text" rows="5" placeholder="Paste chapter summary, lecture notes, or previous year questions here..."></textarea>
+        </label>
+      </div>
+      <button type="submit" class="btn-primary wide">✦ Generate AI Exam Pack with {{ active_assistant.name }}</button>
+    </form>
+  </section>
+
+  <section class="panel">
+    <div class="panel-heading">
+      <div><h2>Saved Exam Packs</h2><p>{{ packs|length }} generated pack(s)</p></div>
+    </div>
+    {% if packs %}
+    <div class="exampack-history">
+      {% for item in packs %}
+      <div class="exampack-history-row {% if active_pack and active_pack.pack.id == item.id %}active{% endif %}">
+        <a href="{{ url_for('exam_pack.view_pack', pack_id=item.id) }}" class="exampack-history-link">
+          <b>{{ item.title }}</b>
+          <small>{{ item.doc_type }} · {{ item.mentor_name }} AI · {{ item.created_at.strftime('%d %b') }}</small>
+        </a>
+        <form method="post" action="{{ url_for('exam_pack.delete_pack', pack_id=item.id) }}" class="inline-form">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button type="submit" class="delete-link" title="Delete pack">✕</button>
+        </form>
+      </div>
+      {% endfor %}
+    </div>
+    {% else %}
+    <div class="empty-state compact">
+      <span>📄</span>
+      <b>No Exam Packs yet</b>
+      <small>Upload your first PDF notes or paste a PYQ paper to generate an instant revision pack.</small>
+    </div>
+    {% endif %}
+  </section>
+</div>
+
+{% if active_pack %}
+<section class="panel exampack-viewer">
+  <div class="panel-heading">
+    <div>
+      <span class="pill pale-green">{{ active_pack.pack.doc_type }} · {{ active_pack.pack.ai_source }}</span>
+      <h2 style="margin-top:8px;">{{ active_pack.pack.title }}</h2>
+      {% if active_pack.pack.study_tip %}
+      <p>{{ active_pack.pack.study_tip }}</p>
+      {% endif %}
+    </div>
+    <div class="heading-actions">
+      <form method="post" action="{{ url_for('exam_pack.save_to_notes', pack_id=active_pack.pack.id) }}" class="inline-form">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button type="submit" class="btn-outline btn-small">📌 Save to Notes</button>
+      </form>
+      <a class="btn-primary btn-small" href="{{ url_for('exam_pack.download_pdf', pack_id=active_pack.pack.id) }}">⬇ Download PDF</a>
+    </div>
+  </div>
+
+  <div class="exampack-sections">
+    <div class="exampack-block">
+      <h3>⚡ 1-Page High-Yield Cheat Sheet</h3>
+      <ul class="exampack-cheat-list">
+        {% for pt in active_pack.cheat_sheet %}
+        <li><span>✦</span><div>{{ pt }}</div></li>
+        {% endfor %}
+      </ul>
+    </div>
+
+    <div class="exampack-block">
+      <h3>🎯 Expected Exam Questions ({{ active_pack.expected_questions|length }})</h3>
+      <div class="faq-list">
+        {% for eq in active_pack.expected_questions %}
+        <details {% if loop.first %}open{% endif %}>
+          <summary><span class="status-tag in-progress" style="margin-right:6px;">{{ eq.marks }}</span>{{ eq.q }}</summary>
+          <p><b>Model Answer:</b> {{ eq.answer }}</p>
+        </details>
+        {% endfor %}
+      </div>
+    </div>
+
+    <div class="exampack-block">
+      <h3>🧠 Instant Practice MCQs ({{ active_pack.mcqs|length }})</h3>
+      <div class="exampack-mcq-list">
+        {% for q in active_pack.mcqs %}
+        <div class="exampack-mcq-card" data-correct="{{ q.correct_index }}">
+          <b>Q{{ loop.index }}. {{ q.question }}</b>
+          <div class="exampack-mcq-opts">
+            {% for opt in q.options %}
+            <button type="button" class="exampack-opt-btn" data-opt-idx="{{ loop.index0 }}">{{ ['A','B','C','D'][loop.index0] }}. {{ opt }}</button>
+            {% endfor %}
+          </div>
+          <div class="exampack-mcq-exp" hidden><b>Explanation:</b> {{ q.explanation }}</div>
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+</section>
+{% endif %}
+{% endblock %}
+{% block scripts %}
+<script>
+document.querySelectorAll('.exampack-mcq-card').forEach((card) => {
+  const correct = Number(card.dataset.correct);
+  const exp = card.querySelector('.exampack-mcq-exp');
+  const btns = card.querySelectorAll('.exampack-opt-btn');
+  btns.forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const picked = Number(btn.dataset.optIdx);
+      btns.forEach((b, i) => {
+        b.classList.remove('opt-correct', 'opt-wrong');
+        if (i === correct) b.classList.add('opt-correct');
+        else if (i === picked && picked !== correct) b.classList.add('opt-wrong');
+      });
+      if (exp) exp.hidden = false;
+    });
+  });
+});
+</script>
+{% endblock %}

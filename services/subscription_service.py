@@ -64,6 +64,7 @@ PRO_FEATURES = {
     "ai_planner": "AI Study Plan Generator",
     "pdf_report": "PDF Study Reports",
     "syllabus_import": "Smart Syllabus AI Import",
+    "exam_pack": "AI Exam Pack (PDF/PYQ)",
 }
 
 

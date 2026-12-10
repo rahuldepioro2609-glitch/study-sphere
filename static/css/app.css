@@ -594,3 +594,27 @@ html[data-theme=dark] .exam-countdown-bar.exam-soon{background:linear-gradient(1
 .dash-strip-items{display:flex;align-items:center;gap:18px;flex-wrap:wrap}
 .dash-strip-tagline{color:var(--purple);font-style:italic}
 
+/* === AI Exam Pack (PDF/PYQ) === */
+.exampack-layout{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(260px,.75fr);gap:16px;margin-bottom:18px;align-items:start}
+.exampack-layout>*{min-width:0}
+.exampack-history{display:grid;gap:8px}
+.exampack-history-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px;border:1px solid var(--line);border-radius:11px;background:var(--surface-2);transition:border-color .16s,background .16s}
+.exampack-history-row.active,.exampack-history-row:hover{border-color:var(--purple);background:var(--lavender)}
+.exampack-history-link{flex:1;min-width:0}
+.exampack-history-link b{display:block;font-size:12.5px;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.exampack-history-link small{display:block;font-size:10.5px;color:var(--muted);margin-top:2px}
+.exampack-viewer{margin-bottom:18px}
+.exampack-sections{display:grid;gap:20px}
+.exampack-block h3{font-size:15px;margin:0 0 12px;color:var(--text)}
+.exampack-cheat-list{list-style:none;padding:0;margin:0;display:grid;gap:8px}
+.exampack-cheat-list li{display:flex;align-items:flex-start;gap:10px;padding:11px 13px;border-radius:11px;background:var(--surface-2);border:1px solid var(--line);font-size:13px;line-height:1.5;color:var(--text)}
+.exampack-cheat-list li span{color:var(--purple);font-weight:800;flex-shrink:0}
+.exampack-mcq-list{display:grid;gap:12px}
+.exampack-mcq-card{border:1px solid var(--line);border-radius:12px;padding:14px 16px;background:var(--surface-2);display:grid;gap:10px}
+.exampack-mcq-card>b{font-size:13.5px;color:var(--text)}
+.exampack-mcq-opts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.exampack-opt-btn{text-align:left;border:1px solid var(--line);background:var(--surface);color:var(--text);border-radius:9px;padding:9px 12px;font-size:12.5px;transition:border-color .15s,background .15s}
+.exampack-opt-btn:hover{border-color:var(--purple);background:var(--lavender)}
+.exampack-mcq-exp{font-size:12px;background:var(--surface);border:1px solid var(--line);border-radius:9px;padding:9px 12px;color:var(--text)}
+@media(max-width:860px){.exampack-layout,.exampack-mcq-opts{grid-template-columns:1fr}}
+

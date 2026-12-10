@@ -47,6 +47,7 @@ class User(UserMixin, db.Model):
     transactions = db.relationship("PaymentTransaction", back_populates="user", cascade="all, delete-orphan")
     support_tickets = db.relationship("SupportTicket", back_populates="user", cascade="all, delete-orphan")
     feature_usages = db.relationship("FeatureUsage", back_populates="user", cascade="all, delete-orphan")
+    exam_packs = db.relationship("ExamPack", back_populates="user", cascade="all, delete-orphan")
 
     def set_password(self, password):
         self.password_hash = generate_password_hash(password)
@@ -299,3 +300,22 @@ class FeatureUsage(db.Model):
     updated_at = db.Column(db.DateTime(timezone=True), default=utcnow, onupdate=utcnow, nullable=False)
 
     user = db.relationship("User", back_populates="feature_usages")
+
+
+class ExamPack(db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey("user.id", ondelete="CASCADE"), nullable=False, index=True)
+    subject_id = db.Column(db.Integer, db.ForeignKey("subject.id", ondelete="SET NULL"), nullable=True)
+    title = db.Column(db.String(160), nullable=False)
+    doc_type = db.Column(db.String(30), nullable=False, default="Notes")
+    source_filename = db.Column(db.String(160), nullable=False, default="")
+    cheat_sheet_json = db.Column(db.Text, nullable=False, default="[]")
+    expected_questions_json = db.Column(db.Text, nullable=False, default="[]")
+    mcqs_json = db.Column(db.Text, nullable=False, default="[]")
+    study_tip = db.Column(db.Text, nullable=False, default="")
+    ai_source = db.Column(db.String(40), nullable=False, default="Smart Analyzer")
+    mentor_name = db.Column(db.String(40), nullable=False, default="Deepali")
+    created_at = db.Column(db.DateTime(timezone=True), default=utcnow, nullable=False)
+
+    user = db.relationship("User", back_populates="exam_packs")
+    subject = db.relationship("Subject")

@@ -779,6 +779,88 @@ class StudySphereFlowTests(unittest.TestCase):
         self.assertEqual(admin_client.post("/admin/logout", data={"csrf_token": admin_csrf}).status_code, 302)
         self.assertEqual(admin_client.get("/admin/", follow_redirects=False).status_code, 302)
 
+    def test_ai_exam_pack_generation_pdf_export_save_note_and_limits(self):
+        from models import ExamPack
+        self.assertEqual(self.client.get("/exam-pack/").status_code, 200)
+
+        # 1st free Exam Pack from pasted notes
+        gen1 = self._post("/exam-pack/generate", {
+            "title": "DBMS Normalization Pack",
+            "doc_type": "Notes",
+            "source_text": (
+                "1NF removes repeating groups.\n"
+                "2NF removes partial dependencies on composite primary keys.\n"
+                "3NF removes transitive dependencies of non-prime attributes.\n"
+                "BCNF requires every determinant to be a superkey."
+            ),
+        })
+        self.assertEqual(gen1.status_code, 302)
+        self.assertNotIn("upgrade=1", gen1.headers["Location"])
+        with self.app.app_context():
+            pack = ExamPack.query.filter_by(title="DBMS Normalization Pack").first()
+            self.assertIsNotNone(pack)
+            pack_id = pack.id
+
+        view_page = self.client.get(f"/exam-pack/{pack_id}")
+        self.assertEqual(view_page.status_code, 200)
+        self.assertIn(b"1-Page High-Yield Cheat Sheet", view_page.data)
+
+        # Download printable Exam Pack PDF
+        pdf_resp = self.client.get(f"/exam-pack/{pack_id}/pdf")
+        self.assertEqual(pdf_resp.status_code, 200)
+        self.assertEqual(pdf_resp.mimetype, "application/pdf")
+        self.assertTrue(pdf_resp.data.startswith(b"%PDF"))
+
+        # Save cheat sheet to Sticky Notes
+        self.assertEqual(self._post(f"/exam-pack/{pack_id}/save-note", {}).status_code, 302)
+        with self.app.app_context():
+            self.assertIsNotNone(StickyNote.query.filter_by(title="Cheat Sheet: DBMS Normalization Pack").first())
+
+        # 2nd free Exam Pack from uploaded .txt PYQ file
+        token = self._csrf(self.client, "/exam-pack/")
+        gen2 = self.client.post(
+            "/exam-pack/generate",
+            data={
+                "csrf_token": token,
+                "title": "OS PYQ 2025",
+                "doc_type": "PYQ",
+                "document_file": (
+                    io.BytesIO(b"Q1. Explain Banker's Algorithm for deadlock avoidance.\nQ2. Compare Paging and Segmentation.\n"),
+                    "os_pyq.txt",
+                ),
+            },
+            content_type="multipart/form-data",
+            follow_redirects=False,
+        )
+        self.assertEqual(gen2.status_code, 302)
+        self.assertNotIn("upgrade=1", gen2.headers["Location"])
+
+        # 3rd Exam Pack on Free plan triggers upgrade modal
+        gen3 = self._post("/exam-pack/generate", {
+            "title": "Third Pack Blocked",
+            "doc_type": "Notes",
+            "source_text": "TCP three way handshake SYN SYN-ACK ACK congestion control slow start.",
+        })
+        self.assertEqual(gen3.status_code, 302)
+        self.assertIn("upgrade=1", gen3.headers["Location"])
+
+        # User isolation: another student cannot view/download/delete first student's pack
+        other = self.app.test_client()
+        other_token = self._csrf(other, "/register")
+        self.assertEqual(other.post("/register", data={
+            "csrf_token": other_token,
+            "name": "Other Student",
+            "email": "otherpack@example.test",
+            "password": "securepass123",
+        }).status_code, 302)
+        self.assertEqual(other.get(f"/exam-pack/{pack_id}").status_code, 404)
+        self.assertEqual(other.get(f"/exam-pack/{pack_id}/pdf").status_code, 404)
+
+        # Owner can delete pack
+        self.assertEqual(self._post(f"/exam-pack/{pack_id}/delete", {}).status_code, 302)
+        with self.app.app_context():
+            self.assertIsNone(db.session.get(ExamPack, pack_id))
+
 
 if __name__ == "__main__":
     unittest.main()
