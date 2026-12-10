@@ -17,30 +17,55 @@ def _gemini_model():
     return os.environ.get("GEMINI_MODEL", "gemini-2.0-flash").strip() or "gemini-2.0-flash"
 
 
-def _gemini_endpoint(api_key):
-    model = _gemini_model()
+def _ssl_context():
+    import ssl
+    try:
+        import certifi
+        return ssl.create_default_context(cafile=certifi.where())
+    except ImportError:
+        return ssl.create_default_context()
+
+
+def _gemini_endpoint(api_key, model=None):
+    chosen = model or _gemini_model()
     if api_key.startswith("AQ."):
-        return f"https://aiplatform.googleapis.com/v1/publishers/google/models/{model}:generateContent?key={api_key}"
-    return f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={api_key}"
+        return f"https://aiplatform.googleapis.com/v1/publishers/google/models/{chosen}:generateContent?key={api_key}"
+    return f"https://generativelanguage.googleapis.com/v1beta/models/{chosen}:generateContent?key={api_key}"
+
+
+def _candidate_models():
+    primary = _gemini_model()
+    models = [primary, "gemini-2.5-flash", "gemini-2.0-flash", "gemini-1.5-flash"]
+    return list(dict.fromkeys(m for m in models if m))
 
 
 def _call_gemini_json(prompt, timeout=18):
     api_key = _gemini_key()
     if not api_key:
         return None
-    url = _gemini_endpoint(api_key)
     payload = json.dumps({
         "contents": [{"role": "user", "parts": [{"text": prompt}]}],
         "generationConfig": {"responseMimeType": "application/json"},
     }).encode("utf-8")
-    req = urllib.request.Request(url, data=payload, headers={"Content-Type": "application/json"})
-    try:
-        with urllib.request.urlopen(req, timeout=timeout) as resp:
-            data = json.loads(resp.read().decode("utf-8"))
-        text = data["candidates"][0]["content"]["parts"][0]["text"]
-        return json.loads(text)
-    except (urllib.error.URLError, KeyError, ValueError, TypeError, json.JSONDecodeError):
-        return None
+    ctx = _ssl_context()
+    for model in _candidate_models():
+        url = _gemini_endpoint(api_key, model)
+        req = urllib.request.Request(url, data=payload, headers={"Content-Type": "application/json"})
+        try:
+            with urllib.request.urlopen(req, timeout=timeout, context=ctx) as resp:
+                data = json.loads(resp.read().decode("utf-8"))
+            text = data["candidates"][0]["content"]["parts"][0]["text"]
+            return json.loads(text)
+        except urllib.error.HTTPError as exc:
+            body = exc.read().decode("utf-8", errors="ignore")[:200]
+            print(f"[Gemini JSON Error] model={model} status={exc.code} body={body}", flush=True)
+            if exc.code == 404:
+                continue
+            return None
+        except (urllib.error.URLError, KeyError, ValueError, TypeError, json.JSONDecodeError) as exc:
+            print(f"[Gemini JSON Error] model={model} err={exc}", flush=True)
+            return None
+    return None
 
 
 def parse_syllabus_text(subject_name, raw_text):
@@ -426,7 +451,6 @@ def _call_gemini_chat(system_instruction, history_messages, user_message, timeou
     api_key = _gemini_key()
     if not api_key:
         return None
-    url = _gemini_endpoint(api_key)
     contents = []
     for item in (history_messages or [])[-8:]:
         role = "model" if item.get("role") == "assistant" else "user"
@@ -435,18 +459,30 @@ def _call_gemini_chat(system_instruction, history_messages, user_message, timeou
             contents.append({"role": role, "parts": [{"text": text}]})
     contents.append({"role": "user", "parts": [{"text": user_message}]})
     payload = json.dumps({
-        "system_instruction": {"parts": [{"text": system_instruction}]},
+        "systemInstruction": {"parts": [{"text": system_instruction}]},
         "contents": contents,
         "generationConfig": {"temperature": 0.65, "maxOutputTokens": 700},
     }).encode("utf-8")
-    req = urllib.request.Request(url, data=payload, headers={"Content-Type": "application/json"})
-    try:
-        with urllib.request.urlopen(req, timeout=timeout) as resp:
-            data = json.loads(resp.read().decode("utf-8"))
-        text = data["candidates"][0]["content"]["parts"][0]["text"].strip()
-        return text or None
-    except (urllib.error.URLError, KeyError, ValueError, TypeError, json.JSONDecodeError):
-        return None
+    ctx = _ssl_context()
+    for model in _candidate_models():
+        url = _gemini_endpoint(api_key, model)
+        req = urllib.request.Request(url, data=payload, headers={"Content-Type": "application/json"})
+        try:
+            with urllib.request.urlopen(req, timeout=timeout, context=ctx) as resp:
+                data = json.loads(resp.read().decode("utf-8"))
+            text = data["candidates"][0]["content"]["parts"][0]["text"].strip()
+            if text:
+                return text
+        except urllib.error.HTTPError as exc:
+            body = exc.read().decode("utf-8", errors="ignore")[:200]
+            print(f"[Depali Gemini Error] model={model} status={exc.code} body={body}", flush=True)
+            if exc.code == 404:
+                continue
+            return None
+        except (urllib.error.URLError, KeyError, ValueError, TypeError, json.JSONDecodeError) as exc:
+            print(f"[Depali Gemini Error] model={model} err={exc}", flush=True)
+            return None
+    return None
 
 
 def ask_depali_assistant(user_message, student_context, history=None):
