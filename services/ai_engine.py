@@ -14,7 +14,7 @@ def _gemini_key():
 
 
 def _gemini_model():
-    return os.environ.get("GEMINI_MODEL", "gemini-2.0-flash").strip() or "gemini-2.0-flash"
+    return os.environ.get("GEMINI_MODEL", "gemini-2.5-flash").strip() or "gemini-2.5-flash"
 
 
 def _ssl_context():
@@ -26,16 +26,21 @@ def _ssl_context():
         return ssl.create_default_context()
 
 
-def _gemini_endpoint(api_key, model=None):
+def _gemini_endpoint(model=None):
     chosen = model or _gemini_model()
-    if api_key.startswith("AQ."):
-        return f"https://aiplatform.googleapis.com/v1/publishers/google/models/{chosen}:generateContent?key={api_key}"
-    return f"https://generativelanguage.googleapis.com/v1beta/models/{chosen}:generateContent?key={api_key}"
+    return f"https://generativelanguage.googleapis.com/v1beta/models/{chosen}:generateContent"
+
+
+def _gemini_headers(api_key):
+    return {
+        "Content-Type": "application/json",
+        "x-goog-api-key": api_key,
+    }
 
 
 def _candidate_models():
     primary = _gemini_model()
-    models = [primary, "gemini-2.5-flash", "gemini-2.0-flash", "gemini-1.5-flash"]
+    models = [primary, "gemini-2.5-flash", "gemini-2.5-flash-lite", "gemini-2.0-flash"]
     return list(dict.fromkeys(m for m in models if m))
 
 
@@ -48,9 +53,10 @@ def _call_gemini_json(prompt, timeout=18):
         "generationConfig": {"responseMimeType": "application/json"},
     }).encode("utf-8")
     ctx = _ssl_context()
+    headers = _gemini_headers(api_key)
     for model in _candidate_models():
-        url = _gemini_endpoint(api_key, model)
-        req = urllib.request.Request(url, data=payload, headers={"Content-Type": "application/json"})
+        url = _gemini_endpoint(model)
+        req = urllib.request.Request(url, data=payload, headers=headers)
         try:
             with urllib.request.urlopen(req, timeout=timeout, context=ctx) as resp:
                 data = json.loads(resp.read().decode("utf-8"))
@@ -59,7 +65,7 @@ def _call_gemini_json(prompt, timeout=18):
         except urllib.error.HTTPError as exc:
             body = exc.read().decode("utf-8", errors="ignore")[:200]
             print(f"[Gemini JSON Error] model={model} status={exc.code} body={body}", flush=True)
-            if exc.code == 404:
+            if exc.code in (404, 429):
                 continue
             return None
         except (urllib.error.URLError, KeyError, ValueError, TypeError, json.JSONDecodeError) as exc:
@@ -464,9 +470,10 @@ def _call_gemini_chat(system_instruction, history_messages, user_message, timeou
         "generationConfig": {"temperature": 0.65, "maxOutputTokens": 700},
     }).encode("utf-8")
     ctx = _ssl_context()
+    headers = _gemini_headers(api_key)
     for model in _candidate_models():
-        url = _gemini_endpoint(api_key, model)
-        req = urllib.request.Request(url, data=payload, headers={"Content-Type": "application/json"})
+        url = _gemini_endpoint(model)
+        req = urllib.request.Request(url, data=payload, headers=headers)
         try:
             with urllib.request.urlopen(req, timeout=timeout, context=ctx) as resp:
                 data = json.loads(resp.read().decode("utf-8"))
@@ -476,7 +483,7 @@ def _call_gemini_chat(system_instruction, history_messages, user_message, timeou
         except urllib.error.HTTPError as exc:
             body = exc.read().decode("utf-8", errors="ignore")[:200]
             print(f"[Depali Gemini Error] model={model} status={exc.code} body={body}", flush=True)
-            if exc.code == 404:
+            if exc.code in (404, 429):
                 continue
             return None
         except (urllib.error.URLError, KeyError, ValueError, TypeError, json.JSONDecodeError) as exc:
