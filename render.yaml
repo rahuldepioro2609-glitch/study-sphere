@@ -1,13 +1,45 @@
+databases:
+  - name: studysphere-db
+    plan: free
+    databaseName: studysphere
+    user: studysphere
+
 services:
   - type: web
     name: studysphere
     runtime: python
+    plan: free
+    healthCheckPath: /healthz
     buildCommand: pip install -r requirements.txt
-    startCommand: gunicorn app:app --workers 1 --threads 4 --bind 0.0.0.0:$PORT
+    startCommand: gunicorn app:app --workers 2 --threads 4 --timeout 120 --bind 0.0.0.0:$PORT
     envVars:
+      - key: PYTHON_VERSION
+        value: "3.11.9"
       - key: STUDYSPHERE_SECRET_KEY
         generateValue: true
       - key: STUDYSPHERE_SECURE_COOKIES
         value: "1"
-      - key: PYTHON_VERSION
-        value: "3.11.9"
+      - key: DATABASE_URL
+        fromDatabase:
+          name: studysphere-db
+          property: connectionString
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: GEMINI_MODEL
+        value: "gemini-3.5-flash-lite"
+      - key: UPI_ID
+        sync: false
+      - key: UPI_PAYEE_NAME
+        value: "StudySphere"
+      - key: ADMIN_EMAIL
+        sync: false
+      - key: ADMIN_PASSWORD
+        sync: false
+      - key: SMTP_HOST
+        value: "smtp.gmail.com"
+      - key: SMTP_PORT
+        value: "587"
+      - key: SMTP_USER
+        sync: false
+      - key: SMTP_PASSWORD
+        sync: false

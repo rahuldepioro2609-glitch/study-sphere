@@ -157,6 +157,10 @@ def create_app(test_config=None):
         resp.headers["Cache-Control"] = "no-cache"
         return resp
 
+    @app.get("/healthz")
+    def healthz():
+        return {"status": "ok"}, 200
+
     @app.get("/")
     def home():
         if current_user.is_authenticated:
