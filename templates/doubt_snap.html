@@ -1,0 +1,163 @@
+{% extends "base.html" %}
+{% block title %}AI Doubt Snap{% endblock %}{% block breadcrumb %}AI Doubt Snap{% endblock %}
+{% block content %}
+<div class="page-heading">
+  <div>
+    <div class="eyebrow">PHOTO TO STEP-BY-STEP SOLUTION · POWERED BY {{ active_assistant.name|upper }} VISION</div>
+    <h1>AI Doubt Snap</h1>
+    <p>Upload a photo of any handwritten, textbook, or coding question — get a crisp step-by-step solution &amp; exam trick instantly.</p>
+  </div>
+  <div class="heading-actions">
+    {% if feature_limits and feature_limits.doubt_snap and not feature_limits.doubt_snap.is_premium %}
+    <button type="button" class="pill pale-green" style="border:0;cursor:pointer;" data-open-upgrade>
+      {{ feature_limits.doubt_snap.remaining }}/{{ feature_limits.doubt_snap.limit }} free snaps left · Upgrade
+    </button>
+    {% endif %}
+    <a class="btn-outline" href="{{ url_for('assistant.index') }}">Ask {{ active_assistant.name }} →</a>
+  </div>
+</div>
+
+<div class="exampack-layout">
+  <section class="panel">
+    <div class="panel-heading">
+      <div>
+        <h2>Snap or Upload Question</h2>
+        <p>Supports camera capture on mobile, screenshots, PNG/JPG/WEBP (up to 4 MB)</p>
+      </div>
+    </div>
+    <form method="post" action="{{ url_for('doubt_snap.solve') }}" enctype="multipart/form-data" class="form-stack">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <label class="snap-dropzone" id="snapDropzone" for="doubtImageInput">
+        <input type="file" id="doubtImageInput" name="doubt_image" accept="image/png,image/jpeg,image/webp,image/gif" capture="environment">
+        <div id="snapDropPlaceholder" class="snap-drop-placeholder">
+          <span class="snap-cam-icon">📸</span>
+          <b>Click to upload or snap a question photo</b>
+          <small>Handwritten notes, math equations, physics numericals, or code screenshots</small>
+        </div>
+        <img id="snapPreviewImg" class="snap-preview-img" alt="Selected question preview" hidden>
+      </label>
+
+      <div class="form-grid">
+        <label>
+          Subject (Optional)
+          <select name="subject_id">
+            <option value="">Auto-detect subject</option>
+            {% for sub in subjects %}
+            <option value="{{ sub.id }}">{{ sub.name }}{% if sub.code %} ({{ sub.code }}){% endif %}</option>
+            {% endfor %}
+          </select>
+        </label>
+        <label>
+          Extra Hint / Typed Question (Optional)
+          <input type="text" name="question_note" maxlength="500" placeholder="e.g. Solve Q3(b) using integration by parts">
+        </label>
+      </div>
+      <button type="submit" class="btn-primary wide">✦ Solve Step-by-Step with {{ active_assistant.name }}</button>
+    </form>
+  </section>
+
+  <section class="panel">
+    <div class="panel-heading">
+      <div><h2>Recent Solved Snaps</h2><p>{{ snaps|length }} saved doubt(s)</p></div>
+    </div>
+    {% if snaps %}
+    <div class="exampack-history">
+      {% for item in snaps %}
+      <div class="exampack-history-row {% if active_snap and active_snap.snap.id == item.id %}active{% endif %}">
+        <a href="{{ url_for('doubt_snap.view_snap', snap_id=item.id) }}" class="exampack-history-link">
+          <b>{{ item.question_title }}</b>
+          <small>{{ item.detected_topic }} · {{ item.mentor_name }} AI · {{ item.created_at.strftime('%d %b') }}</small>
+        </a>
+        <form method="post" action="{{ url_for('doubt_snap.delete_snap', snap_id=item.id) }}" class="inline-form">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button type="submit" class="delete-link" title="Delete snap">✕</button>
+        </form>
+      </div>
+      {% endfor %}
+    </div>
+    {% else %}
+    <div class="empty-state compact">
+      <img class="empty-art-img" src="{{ url_for('static', filename='images/illustrations/exam-pack-art.svg') }}" alt="Snap a doubt">
+      <b>No doubts solved yet</b>
+      <small>Upload your first question photo to see a step-by-step breakdown here.</small>
+    </div>
+    {% endif %}
+  </section>
+</div>
+
+{% if active_snap %}
+<section class="panel snap-solution-panel">
+  <div class="panel-heading">
+    <div>
+      <span class="pill pale-green">{{ active_snap.snap.detected_topic }} · {{ active_snap.snap.ai_source }}</span>
+      <h2 style="margin-top:8px;">{{ active_snap.snap.question_title }}</h2>
+      {% if active_snap.snap.question_note %}
+      <p>Your note: {{ active_snap.snap.question_note }}</p>
+      {% endif %}
+    </div>
+    <div class="heading-actions">
+      <form method="post" action="{{ url_for('doubt_snap.save_to_notes', snap_id=active_snap.snap.id) }}" class="inline-form">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button type="submit" class="btn-outline btn-small">📌 Save to Notes</button>
+      </form>
+      <a class="btn-primary btn-small" href="{{ url_for('assistant.index') }}">Ask Follow-Up →</a>
+    </div>
+  </div>
+
+  <div class="snap-solution-grid {% if not active_snap.snap.image_data %}no-img{% endif %}">
+    {% if active_snap.snap.image_data %}
+    <div class="snap-source-box">
+      <small>UPLOADED QUESTION PHOTO</small>
+      <img src="{{ active_snap.snap.image_data }}" alt="{{ active_snap.snap.question_title }}">
+    </div>
+    {% endif %}
+
+    <div class="snap-steps-wrap">
+      <h3>🧭 Step-by-Step Solution</h3>
+      <ol class="snap-steps-list">
+        {% for step in active_snap.steps %}
+        <li><span>{{ loop.index }}</span><div>{{ step }}</div></li>
+        {% endfor %}
+      </ol>
+
+      <div class="snap-final-box">
+        <small>✅ FINAL ANSWER</small>
+        <p>{{ active_snap.snap.final_answer }}</p>
+      </div>
+
+      {% if active_snap.snap.concept_trick %}
+      <div class="snap-trick-box">
+        <span>💡</span>
+        <div>
+          <b>{{ active_snap.snap.mentor_name }}'s Exam Shortcut</b>
+          <p>{{ active_snap.snap.concept_trick }}</p>
+        </div>
+      </div>
+      {% endif %}
+    </div>
+  </div>
+</section>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+<script>
+(() => {
+  const input = document.getElementById('doubtImageInput');
+  const preview = document.getElementById('snapPreviewImg');
+  const placeholder = document.getElementById('snapDropPlaceholder');
+  if (!input || !preview) return;
+  input.addEventListener('change', () => {
+    const file = input.files && input.files[0];
+    if (!file || !file.type.startsWith('image/')) return;
+    const reader = new FileReader();
+    reader.onload = (e) => {
+      preview.src = e.target.result;
+      preview.hidden = false;
+      if (placeholder) placeholder.hidden = true;
+    };
+    reader.readAsDataURL(file);
+  });
+})();
+</script>
+{% endblock %}

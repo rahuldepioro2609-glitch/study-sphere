@@ -156,7 +156,7 @@
           <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
           {% if mode == 'register' %}
           <label>Full name
-            <input name="name" autocomplete="name" required minlength="2" maxlength="100" placeholder="e.g. Rahul Dhakad" value="{{ request.form.get('name', '') }}">
+            <input name="name" autocomplete="name" required minlength="2" maxlength="100" placeholder="xyz" value="{{ request.form.get('name', '') }}">
           </label>
           {% endif %}
           <label>Email address

@@ -77,6 +77,7 @@ PRO_FEATURES = {
     "syllabus_import": "Smart Syllabus AI Import",
     "exam_pack": "AI Exam Pack (PDF/PYQ)",
     "flashcards": "AI Flashcards Generator",
+    "doubt_snap": "AI Doubt Snap (Photo Solver)",
 }
 
 

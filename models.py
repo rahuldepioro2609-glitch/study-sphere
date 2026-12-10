@@ -54,6 +54,7 @@ class User(UserMixin, db.Model):
     flashcards = db.relationship("Flashcard", back_populates="user", cascade="all, delete-orphan")
     attendance_records = db.relationship("AttendanceRecord", back_populates="user", cascade="all, delete-orphan")
     formula_cards = db.relationship("FormulaCard", back_populates="user", cascade="all, delete-orphan")
+    doubt_snaps = db.relationship("DoubtSnap", back_populates="user", cascade="all, delete-orphan")
 
     def set_password(self, password):
         self.password_hash = generate_password_hash(password)
@@ -397,4 +398,23 @@ class FormulaCard(db.Model):
     created_at = db.Column(db.DateTime(timezone=True), default=utcnow, nullable=False)
 
     user = db.relationship("User", back_populates="formula_cards")
+    subject = db.relationship("Subject")
+
+
+class DoubtSnap(db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey("user.id", ondelete="CASCADE"), nullable=False, index=True)
+    subject_id = db.Column(db.Integer, db.ForeignKey("subject.id", ondelete="SET NULL"), nullable=True)
+    question_title = db.Column(db.String(160), nullable=False)
+    question_note = db.Column(db.Text, nullable=False, default="")
+    image_data = db.Column(db.Text, nullable=False, default="")
+    detected_topic = db.Column(db.String(120), nullable=False, default="General")
+    solution_steps_json = db.Column(db.Text, nullable=False, default="[]")
+    final_answer = db.Column(db.Text, nullable=False, default="")
+    concept_trick = db.Column(db.Text, nullable=False, default="")
+    ai_source = db.Column(db.String(50), nullable=False, default="Smart Solver")
+    mentor_name = db.Column(db.String(40), nullable=False, default="Deepali")
+    created_at = db.Column(db.DateTime(timezone=True), default=utcnow, nullable=False)
+
+    user = db.relationship("User", back_populates="doubt_snaps")
     subject = db.relationship("Subject")

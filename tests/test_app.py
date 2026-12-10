@@ -1092,6 +1092,54 @@ class StudySphereFlowTests(unittest.TestCase):
         with self.app.app_context():
             self.assertIsNone(db.session.get(FormulaCard, fcard_id))
 
+    def test_ai_doubt_snap_upload_solve_save_and_limits(self):
+        from models import DoubtSnap
+        self.assertEqual(self.client.get("/doubt-snap/").status_code, 200)
+
+        tiny_png = (
+            b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR\x00\x00\x00\x01\x00\x00\x00\x01"
+            b"\x08\x06\x00\x00\x00\x1f\x15\xc4\x89\x00\x00\x00\rIDATx\x9cc````\x00\x00"
+            b"\x00\x05\x00\x01\r\n-\xb4\x00\x00\x00\x00IEND\xaeB`\x82"
+        )
+        token = self._csrf(self.client, "/doubt-snap/")
+        s1 = self.client.post(
+            "/doubt-snap/solve",
+            data={
+                "csrf_token": token,
+                "question_note": "Solve integral of x*e^x dx",
+                "doubt_image": (io.BytesIO(tiny_png), "calc_q.png"),
+            },
+            content_type="multipart/form-data",
+            follow_redirects=False,
+        )
+        self.assertEqual(s1.status_code, 302)
+        self.assertNotIn("upgrade=1", s1.headers["Location"])
+        with self.app.app_context():
+            snap = DoubtSnap.query.order_by(DoubtSnap.id.desc()).first()
+            self.assertIsNotNone(snap)
+            self.assertTrue(snap.image_data.startswith("data:image/png;base64,"))
+            snap_id = snap.id
+
+        view_resp = self.client.get(f"/doubt-snap/{snap_id}")
+        self.assertEqual(view_resp.status_code, 200)
+        self.assertIn(b"Step-by-Step Solution", view_resp.data)
+
+        self.assertEqual(self._post(f"/doubt-snap/{snap_id}/save-note", {}).status_code, 302)
+        with self.app.app_context():
+            self.assertTrue(StickyNote.query.filter(StickyNote.title.like("Doubt:%")).count() >= 1)
+
+        s2 = self._post("/doubt-snap/solve", {"question_note": "Find eigenvalues of 2x2 matrix"})
+        self.assertEqual(s2.status_code, 302)
+        self.assertNotIn("upgrade=1", s2.headers["Location"])
+
+        s3 = self._post("/doubt-snap/solve", {"question_note": "Third doubt blocked on free plan"})
+        self.assertEqual(s3.status_code, 302)
+        self.assertIn("upgrade=1", s3.headers["Location"])
+
+        self.assertEqual(self._post(f"/doubt-snap/{snap_id}/delete", {}).status_code, 302)
+        with self.app.app_context():
+            self.assertIsNone(db.session.get(DoubtSnap, snap_id))
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -884,3 +884,97 @@ def generate_flashcards(deck_name, raw_text="", subject_name="", count=6, assist
             return cards, f"{mentor['name']} AI · Gemini"
 
     return _fallback_flashcards(title, cleaned, subject_name, count)
+
+
+def _call_gemini_vision_json(prompt, image_b64="", mime_type="image/jpeg", timeout=26):
+    api_key = _gemini_key()
+    if not api_key:
+        return None
+    parts = [{"text": prompt}]
+    if image_b64:
+        parts.append({
+            "inlineData": {
+                "mimeType": mime_type or "image/jpeg",
+                "data": image_b64,
+            }
+        })
+    payload = json.dumps({
+        "contents": [{"role": "user", "parts": parts}],
+        "generationConfig": {"responseMimeType": "application/json", "temperature": 0.35},
+    }).encode("utf-8")
+    ctx = _ssl_context()
+    headers = _gemini_headers(api_key)
+    for model in _candidate_models():
+        url = _gemini_endpoint(model)
+        req = urllib.request.Request(url, data=payload, headers=headers)
+        try:
+            with urllib.request.urlopen(req, timeout=timeout, context=ctx) as resp:
+                data = json.loads(resp.read().decode("utf-8"))
+            text = data["candidates"][0]["content"]["parts"][0]["text"]
+            return json.loads(text)
+        except urllib.error.HTTPError as exc:
+            body = exc.read().decode("utf-8", errors="ignore")[:200]
+            print(f"[Gemini Vision Error] model={model} status={exc.code} body={body}", flush=True)
+            if exc.code in (404, 429, 500, 503):
+                continue
+            return None
+        except (TimeoutError, OSError, urllib.error.URLError) as exc:
+            print(f"[Gemini Vision Timeout/Network] model={model} err={exc}", flush=True)
+            continue
+        except (KeyError, ValueError, TypeError, json.JSONDecodeError) as exc:
+            print(f"[Gemini Vision Error] model={model} err={exc}", flush=True)
+            return None
+    return None
+
+
+def solve_doubt_snap(image_b64="", mime_type="image/jpeg", question_note="", subject_name="", assistant_key="depali"):
+    """Solve a photo or typed student doubt step-by-step via Google Gemini Vision with smart fallback."""
+    mentor = get_assistant_profile(assistant_key)
+    note = (question_note or "").strip()
+    sub = (subject_name or "").strip()
+
+    prompt = (
+        f"You are {mentor['name']}, a {mentor['persona']} inside StudySphere.\n"
+        f"Carefully read the student's uploaded question photo{' and note: ' + note if note else ''}"
+        f"{f' (Subject: {sub})' if sub else ''}.\n"
+        "Solve it clearly, accurately, and step-by-step for an Indian college/school exam student.\n"
+        "Return ONLY a JSON object with exact keys:\n"
+        '- "title": concise 4-10 word title of the question (string)\n'
+        '- "detected_topic": short topic name (string)\n'
+        '- "steps": array of 3 to 6 clear, numbered-ready step strings explaining each step cleanly\n'
+        '- "final_answer": crisp final answer or conclusion (string)\n'
+        '- "concept_trick": 1 memorable exam shortcut, formula, or mistake-to-avoid tip (string)\n'
+    )
+    ai_data = _call_gemini_vision_json(prompt, image_b64=image_b64, mime_type=mime_type, timeout=26)
+    if isinstance(ai_data, dict):
+        steps = [str(s).strip()[:420] for s in (ai_data.get("steps") or []) if str(s).strip()][:8]
+        final_ans = str(ai_data.get("final_answer") or "").strip()[:500]
+        if steps and final_ans:
+            return {
+                "title": str(ai_data.get("title") or note[:90] or "Solved Photo Doubt").strip()[:160],
+                "detected_topic": str(ai_data.get("detected_topic") or sub or "Core Concept").strip()[:120],
+                "steps": steps,
+                "final_answer": final_ans,
+                "concept_trick": str(ai_data.get("concept_trick") or f"{mentor['name']}'s Tip: Double-check units and boundary conditions.").strip()[:360],
+            }, f"{mentor['name']} Vision · Gemini"
+
+    label = note[:110] if note else (f"{sub} Question Snap" if sub else "Uploaded Question Snap")
+    return {
+        "title": label[:160],
+        "detected_topic": sub or "Problem Solving",
+        "steps": [
+            f"Identify all given values, constraints, and what needs to be proved/calculated in '{label[:70]}'.",
+            f"Write down the governing formula, theorem, or algorithm from {sub or 'your chapter notes'}.",
+            "Substitute values carefully step-by-step, keeping units and signs consistent at each line.",
+            "Verify edge cases and box your final simplified result clearly for full exam marks.",
+        ],
+        "final_answer": (
+            f"Structured 4-step solution framework ready for '{label[:80]}'. "
+            "Set GEMINI_API_KEY in .env for live photo OCR & exact numerical/code solving."
+        ),
+        "concept_trick": (
+            f"{mentor['name']}'s Exam Trick: Writing the given data + formula first secures step-marking "
+            "even on tough 10-mark questions."
+        ),
+    }, f"{mentor['name']} AI · Smart Mode"
+

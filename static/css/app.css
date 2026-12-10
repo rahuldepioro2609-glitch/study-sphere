@@ -992,6 +992,37 @@ html[data-skin="sakura"] .peacock-flow-orb.orb-emerald{background:radial-gradien
 .plan-focus-btn{padding:4px 10px;border-radius:8px;background:var(--lavender);color:var(--purple);font-size:10.5px;font-weight:700;white-space:nowrap;transition:background .15s,color .15s}
 .plan-focus-btn:hover{background:var(--purple);color:#fff}
 
+/* === AI Doubt Snap (Photo Solver · v24) === */
+.snap-dropzone{position:relative;display:grid;place-items:center;min-height:170px;border:2px dashed var(--purple);border-radius:16px;background:var(--lavender);padding:18px;text-align:center;cursor:pointer;transition:background .18s,border-color .18s}
+.snap-dropzone:hover{background:var(--surface-2)}
+.snap-dropzone input[type="file"]{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%}
+.snap-drop-placeholder{display:grid;gap:4px;justify-items:center}
+.snap-cam-icon{font-size:34px;line-height:1;margin-bottom:4px}
+.snap-drop-placeholder b{font-size:13.5px;color:var(--text)}
+.snap-drop-placeholder small{font-size:11px;color:var(--muted)}
+.snap-preview-img{max-height:220px;max-width:100%;border-radius:12px;object-fit:contain;box-shadow:0 10px 24px rgba(15,23,42,.12)}
+.snap-solution-panel{margin-bottom:18px}
+.snap-solution-grid{display:grid;grid-template-columns:minmax(240px,.8fr) minmax(0,1.2fr);gap:20px;align-items:start}
+.snap-solution-grid.no-img{grid-template-columns:1fr}
+.snap-source-box{background:var(--surface-2);border:1px solid var(--line);border-radius:14px;padding:14px;display:grid;gap:10px}
+.snap-source-box small{font-size:10px;font-weight:800;letter-spacing:.9px;color:var(--muted)}
+.snap-source-box img{width:100%;max-height:360px;object-fit:contain;border-radius:10px;background:#fff}
+.snap-steps-wrap h3{font-size:15px;margin:0 0 12px;color:var(--text)}
+.snap-steps-list{list-style:none;padding:0;margin:0 0 16px;display:grid;gap:10px}
+.snap-steps-list li{display:flex;align-items:flex-start;gap:12px;padding:12px 14px;border-radius:12px;background:var(--surface-2);border:1px solid var(--line);font-size:13px;line-height:1.55;color:var(--text)}
+.snap-steps-list li span{width:24px;height:24px;border-radius:8px;background:var(--purple);color:#fff;font-size:11.5px;font-weight:800;display:grid;place-items:center;flex-shrink:0}
+.snap-final-box{background:linear-gradient(125deg,#ecfdf5,#d1fae5);border:1.5px solid #6ee7b7;border-radius:14px;padding:14px 16px;margin-bottom:12px}
+html[data-theme=dark] .snap-final-box{background:rgba(6,78,59,.35);border-color:#059669}
+.snap-final-box small{display:block;font-size:10px;font-weight:800;letter-spacing:.9px;color:#047857;margin-bottom:4px}
+html[data-theme=dark] .snap-final-box small{color:#6ee7b7}
+.snap-final-box p{margin:0;font-size:13.5px;font-weight:700;color:var(--text)}
+.snap-trick-box{display:flex;align-items:flex-start;gap:10px;background:var(--lavender);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+.snap-trick-box span{font-size:20px;flex-shrink:0}
+.snap-trick-box b{display:block;font-size:12.5px;color:var(--text);margin-bottom:2px}
+.snap-trick-box p{margin:0;font-size:12px;color:var(--muted)}
+@media(max-width:860px){.snap-solution-grid{grid-template-columns:1fr}}
+
+
 
 
 
