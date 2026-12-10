@@ -6,6 +6,7 @@ from flask import Flask, redirect, render_template, request, url_for
 from flask_login import current_user
 from sqlalchemy import event, inspect, text
 from sqlalchemy.engine import Engine
+from werkzeug.middleware.proxy_fix import ProxyFix
 
 from config import Config
 from extensions import cache, db, login_manager
@@ -62,9 +63,10 @@ def create_app(test_config=None):
         app.config.update(test_config)
     Path(app.instance_path).mkdir(parents=True, exist_ok=True)
 
+    app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1)
     db.init_app(app)
     login_manager.init_app(app)
-    login_manager.session_protection = "strong"
+    login_manager.session_protection = "basic"
     cache.init_app(app)
 
     from blueprints import (
