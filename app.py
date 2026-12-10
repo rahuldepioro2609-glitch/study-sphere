@@ -80,11 +80,13 @@ def create_app(test_config=None):
     cache.init_app(app)
 
     from blueprints import (
-        admin, ai_test, analytics, assistant, auth, dashboard, exam_pack, flashcards, focus,
+        admin, ai_test, analytics, assistant, auth, calculators, dashboard,
+        exam_pack, flashcards, focus, formulas, leaderboard,
         marks, notes, planner, reports, settings, subscription, syllabus,
     )
     for module in (
         auth, dashboard, marks, planner, syllabus, ai_test, exam_pack, flashcards,
+        leaderboard, calculators, formulas,
         assistant, focus, notes, analytics, reports, subscription, settings, admin,
     ):
         app.register_blueprint(module.bp)

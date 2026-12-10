@@ -1040,6 +1040,58 @@ class StudySphereFlowTests(unittest.TestCase):
         with self.app.app_context():
             self.assertIsNone(db.session.get(Flashcard, manual_id))
 
+    def test_leaderboard_calculators_and_formula_vault(self):
+        from models import AttendanceRecord, FormulaCard
+
+        # 1. Campus Leaderboard & Weekly Challenges
+        lb_resp = self.client.get("/leaderboard/")
+        self.assertEqual(lb_resp.status_code, 200)
+        self.assertIn(b"Campus Leaderboard", lb_resp.data)
+        self.assertIn(b"Alex Student", lb_resp.data)
+
+        # 2. 75% Attendance & CGPA Calculator
+        self.assertEqual(self.client.get("/calculators/").status_code, 200)
+        self.assertEqual(self._post("/calculators/attendance/add", {
+            "subject_name": "Computer Networks",
+            "attended_classes": "15",
+            "total_classes": "20",
+            "target_percent": "75",
+        }).status_code, 302)
+        with self.app.app_context():
+            rec = AttendanceRecord.query.filter_by(subject_name="Computer Networks").first()
+            self.assertIsNotNone(rec)
+            rec_id = rec.id
+        self.assertEqual(self._post(f"/calculators/attendance/{rec_id}/mark", {"action": "present"}).status_code, 302)
+        self.assertEqual(self._post(f"/calculators/attendance/{rec_id}/mark", {"action": "absent"}).status_code, 302)
+        with self.app.app_context():
+            updated = db.session.get(AttendanceRecord, rec_id)
+            self.assertEqual(updated.attended_classes, 16)
+            self.assertEqual(updated.total_classes, 22)
+        self.assertEqual(self._post(f"/calculators/attendance/{rec_id}/delete", {}).status_code, 302)
+        with self.app.app_context():
+            self.assertIsNone(db.session.get(AttendanceRecord, rec_id))
+
+        # 3. Formula & Quick Revision Vault
+        self.assertEqual(self.client.get("/formulas/").status_code, 200)
+        self.assertEqual(self._post("/formulas/add", {
+            "category": "DSA",
+            "title": "Binary Search Complexity",
+            "formula_text": "T(n) = T(n/2) + O(1) = O(log n)",
+            "explanation": "Requires a sorted array.",
+            "is_pinned": "1",
+        }).status_code, 302)
+        with self.app.app_context():
+            fcard = FormulaCard.query.filter_by(title="Binary Search Complexity").first()
+            self.assertIsNotNone(fcard)
+            self.assertTrue(fcard.is_pinned)
+            fcard_id = fcard.id
+        self.assertEqual(self._post(f"/formulas/{fcard_id}/pin", {}).status_code, 302)
+        with self.app.app_context():
+            self.assertFalse(db.session.get(FormulaCard, fcard_id).is_pinned)
+        self.assertEqual(self._post(f"/formulas/{fcard_id}/delete", {}).status_code, 302)
+        with self.app.app_context():
+            self.assertIsNone(db.session.get(FormulaCard, fcard_id))
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -52,6 +52,8 @@ class User(UserMixin, db.Model):
     feature_usages = db.relationship("FeatureUsage", back_populates="user", cascade="all, delete-orphan")
     exam_packs = db.relationship("ExamPack", back_populates="user", cascade="all, delete-orphan")
     flashcards = db.relationship("Flashcard", back_populates="user", cascade="all, delete-orphan")
+    attendance_records = db.relationship("AttendanceRecord", back_populates="user", cascade="all, delete-orphan")
+    formula_cards = db.relationship("FormulaCard", back_populates="user", cascade="all, delete-orphan")
 
     def set_password(self, password):
         self.password_hash = generate_password_hash(password)
@@ -368,4 +370,31 @@ class Flashcard(db.Model):
     created_at = db.Column(db.DateTime(timezone=True), default=utcnow, nullable=False)
 
     user = db.relationship("User", back_populates="flashcards")
+    subject = db.relationship("Subject")
+
+
+class AttendanceRecord(db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey("user.id", ondelete="CASCADE"), nullable=False, index=True)
+    subject_name = db.Column(db.String(120), nullable=False)
+    attended_classes = db.Column(db.Integer, nullable=False, default=0)
+    total_classes = db.Column(db.Integer, nullable=False, default=0)
+    target_percent = db.Column(db.Integer, nullable=False, default=75)
+    updated_at = db.Column(db.DateTime(timezone=True), default=utcnow, onupdate=utcnow, nullable=False)
+
+    user = db.relationship("User", back_populates="attendance_records")
+
+
+class FormulaCard(db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey("user.id", ondelete="CASCADE"), nullable=False, index=True)
+    subject_id = db.Column(db.Integer, db.ForeignKey("subject.id", ondelete="SET NULL"), nullable=True)
+    category = db.Column(db.String(60), nullable=False, default="General")
+    title = db.Column(db.String(140), nullable=False)
+    formula_text = db.Column(db.Text, nullable=False)
+    explanation = db.Column(db.Text, nullable=False, default="")
+    is_pinned = db.Column(db.Boolean, nullable=False, default=False)
+    created_at = db.Column(db.DateTime(timezone=True), default=utcnow, nullable=False)
+
+    user = db.relationship("User", back_populates="formula_cards")
     subject = db.relationship("Subject")

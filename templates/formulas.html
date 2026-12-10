@@ -1,0 +1,124 @@
+{% extends "base.html" %}
+{% block title %}Formula & Revision Vault{% endblock %}{% block breadcrumb %}Formula Vault{% endblock %}
+{% block content %}
+<div class="page-heading">
+  <div>
+    <div class="eyebrow">LAST-MINUTE EXAM CHEAT CARDS</div>
+    <h1>Formula &amp; Quick Revision Vault</h1>
+    <p>Pin your must-remember formulas, theorems, and time complexities — search in seconds right before an exam.</p>
+  </div>
+</div>
+
+<section class="panel" style="margin-bottom:18px;">
+  <form method="get" action="{{ url_for('formulas.index') }}" class="formula-filter-bar">
+    <input type="text" name="q" value="{{ search_query }}" placeholder="Search formulas, theorems, e.g. Bayes, BCNF, Master Theorem, EMAT...">
+    <input type="hidden" name="category" value="{{ active_category }}">
+    <button type="submit" class="btn-primary btn-small">Search</button>
+    {% if search_query or active_category != 'All' %}
+    <a class="btn-outline btn-small" href="{{ url_for('formulas.index') }}">Reset</a>
+    {% endif %}
+  </form>
+  <div class="formula-cat-pills">
+    {% for cat in ['All', 'Pinned'] + categories %}
+    <a class="formula-pill {{ 'active' if active_category == cat }}" href="{{ url_for('formulas.index', category=cat, q=search_query) }}">{{ '📌 Pinned' if cat == 'Pinned' else cat }}</a>
+    {% endfor %}
+  </div>
+</section>
+
+<section class="panel" style="margin-bottom:18px;">
+  <div class="panel-heading">
+    <div>
+      <h2>+ Add Custom Formula / Theorem</h2>
+      <p>Save your own high-yield equations or memory tricks to your personal vault</p>
+    </div>
+  </div>
+  <form method="post" action="{{ url_for('formulas.add') }}" class="form-grid">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <label>Formula / Theorem Title *
+      <input name="title" required maxlength="140" placeholder="e.g. Dijkstra Shortest Path Complexity">
+    </label>
+    <label>Category
+      <select name="category">
+        {% for cat in categories %}
+        <option value="{{ cat }}">{{ cat }}</option>
+        {% endfor %}
+      </select>
+    </label>
+    <label class="full">Formula / Key Rule *
+      <input name="formula_text" required maxlength="800" placeholder="e.g. O((V + E) log V) with Binary Min-Heap">
+    </label>
+    <label class="full">Short Explanation / When to Use
+      <input name="explanation" maxlength="800" placeholder="Works for non-negative edge weights only...">
+    </label>
+    <label class="inline-check">
+      <input type="checkbox" name="is_pinned" value="1"> Pin to top of cheat sheet
+    </label>
+    <div class="form-submit">
+      <button type="submit" class="btn-primary wide">+ Save to Formula Vault</button>
+    </div>
+  </form>
+</section>
+
+{% if my_cards %}
+<div class="report-section-head">
+  <h2>My Saved Formula Cards ({{ my_cards|length }})</h2>
+  <p>Your personal exam cheat sheet — pinned formulas appear first</p>
+</div>
+<div class="formula-grid" style="margin-bottom:22px;">
+  {% for card in my_cards %}
+  <article class="panel formula-card {{ 'pinned' if card.is_pinned }}">
+    <div class="formula-card-head">
+      <span class="status-tag in-progress">{{ card.category }}</span>
+      <div class="formula-card-actions">
+        <form method="post" action="{{ url_for('formulas.toggle_pin', card_id=card.id) }}" class="inline-form">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button type="submit" class="btn-outline btn-small">{{ '📌 Pinned' if card.is_pinned else 'Pin' }}</button>
+        </form>
+        <form method="post" action="{{ url_for('formulas.delete', card_id=card.id) }}" class="inline-form" onsubmit="return confirm('Remove this formula?');">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button type="submit" class="delete-link">✕</button>
+        </form>
+      </div>
+    </div>
+    <h3>{{ card.title }}</h3>
+    <div class="formula-code-box">{{ card.formula_text }}</div>
+    {% if card.explanation %}<p class="formula-exp">{{ card.explanation }}</p>{% endif %}
+  </article>
+  {% endfor %}
+</div>
+{% endif %}
+
+<div class="report-section-head">
+  <h2>Curated Engineering &amp; Exam Formula Library ({{ curated|length }})</h2>
+  <p>High-yield B.Tech &amp; competitive exam essentials — save any card to your personal vault in 1 click</p>
+</div>
+{% if curated %}
+<div class="formula-grid">
+  {% for item in curated %}
+  <article class="panel formula-card">
+    <div class="formula-card-head">
+      <span class="status-tag completed">{{ item.category }}</span>
+      <form method="post" action="{{ url_for('formulas.add') }}" class="inline-form">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="category" value="{{ item.category }}">
+        <input type="hidden" name="title" value="{{ item.title }}">
+        <input type="hidden" name="formula_text" value="{{ item.formula_text }}">
+        <input type="hidden" name="explanation" value="{{ item.explanation }}">
+        <input type="hidden" name="is_pinned" value="1">
+        <button type="submit" class="btn-small">+ Pin to My Vault</button>
+      </form>
+    </div>
+    <h3>{{ item.title }}</h3>
+    <div class="formula-code-box">{{ item.formula_text }}</div>
+    <p class="formula-exp">{{ item.explanation }}</p>
+  </article>
+  {% endfor %}
+</div>
+{% else %}
+<div class="panel empty-state compact">
+  <span>🔍</span>
+  <b>No matching formulas found</b>
+  <small>Try a different keyword or add your own custom formula above.</small>
+</div>
+{% endif %}
+{% endblock %}

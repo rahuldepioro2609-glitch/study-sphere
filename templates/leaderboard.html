@@ -1,0 +1,95 @@
+{% extends "base.html" %}
+{% block title %}Campus Leaderboard{% endblock %}{% block breadcrumb %}Campus Leaderboard{% endblock %}
+{% block content %}
+<div class="page-heading">
+  <div>
+    <div class="eyebrow">COMPETE · STAY CONSISTENT · WIN BADGES</div>
+    <h1>Campus Leaderboard &amp; Weekly Challenges</h1>
+    <p>Earn XP from focus sessions, completed topics, AI quizzes, Exam Packs, flashcards, and referrals to climb the rankings.</p>
+  </div>
+  {% if my_entry %}
+  <div class="heading-actions">
+    <span class="pill pale-green">Your Rank: #{{ my_entry.rank }} / {{ total_students }} · {{ my_entry.xp }} XP</span>
+  </div>
+  {% endif %}
+</div>
+
+{% if podium %}
+<div class="lb-podium-grid">
+  {% for p in podium %}
+  <article class="panel lb-podium-card lb-rank-{{ p.rank }} {{ 'lb-me' if p.is_me }}">
+    <div class="lb-medal">{{ '🥇' if p.rank == 1 else ('🥈' if p.rank == 2 else '🥉') }}</div>
+    <div class="lb-avatar">{{ p.initial }}</div>
+    <h3>{{ p.name }}{% if p.is_me %} <span>(You)</span>{% endif %}</h3>
+    <small>{{ p.course }}</small>
+    <div class="lb-xp-big">{{ p.xp }} <span>XP</span></div>
+    <div class="lb-meta-row">
+      <span>Lvl {{ p.level }}</span>
+      <span>🔥 {{ p.streak }}d</span>
+      <span>⏱ {{ p.focus_hours }}h</span>
+    </div>
+  </article>
+  {% endfor %}
+</div>
+{% endif %}
+
+<section class="panel" style="margin-bottom:18px;">
+  <div class="panel-heading">
+    <div>
+      <h2>Weekly Study Challenges</h2>
+      <p>Complete all 4 mini-goals this week to maximize your Scholar XP</p>
+    </div>
+  </div>
+  <div class="lb-challenges-grid">
+    {% for ch in challenges %}
+    <div class="lb-challenge-card {{ 'done' if ch.done }}">
+      <div class="lb-challenge-top">
+        <span class="lb-challenge-icon">{{ ch.icon }}</span>
+        <div>
+          <b>{{ ch.title }}</b>
+          <small>{{ ch.current }} / {{ ch.target }} {{ ch.unit }}</small>
+        </div>
+        <span class="status-tag {{ 'completed' if ch.done else 'in-progress' }}">{{ 'Done ✓' if ch.done else (ch.pct ~ '%') }}</span>
+      </div>
+      <div class="progress-track"><span style="width:{{ ch.pct }}%;background:{{ '#10b981' if ch.done else 'linear-gradient(90deg,#6366f1,#8b5cf6)' }};"></span></div>
+    </div>
+    {% endfor %}
+  </div>
+</section>
+
+<section class="panel table-panel">
+  <div class="panel-heading">
+    <div>
+      <h2>Top Scholars (Top 25)</h2>
+      <p>Live XP rankings across StudySphere · Tip: enable "Hide email / privacy" in Settings to shorten your display name</p>
+    </div>
+  </div>
+  <table class="data-table">
+    <thead>
+      <tr>
+        <th>Rank</th>
+        <th>Student</th>
+        <th>Level</th>
+        <th>Streak</th>
+        <th>Focus Hours</th>
+        <th>Total XP</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for row in top_rows %}
+      <tr class="{{ 'lb-row-me' if row.is_me }}">
+        <td><b>#{{ row.rank }}</b></td>
+        <td>
+          <b>{{ row.name }}{% if row.is_me %} (You){% endif %}</b>
+          <span class="table-sub">{{ row.course }}{% if row.semester %} · {{ row.semester }}{% endif %}</span>
+        </td>
+        <td><span class="status-tag completed">Lvl {{ row.level }} · {{ row.level_title }}</span></td>
+        <td>🔥 {{ row.streak }}d</td>
+        <td>{{ row.focus_hours }}h</td>
+        <td><b>{{ row.xp }} XP</b></td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</section>
+{% endblock %}

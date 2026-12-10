@@ -760,3 +760,65 @@ html[data-theme=dark] .coupon-feedback.err{background:#7f1d1d44;color:#fca5a5;bo
 @media(max-width:860px){.xp-badges-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:560px){.xp-badges-grid{grid-template-columns:1fr}}
 
+/* === Campus Leaderboard, Attendance/CGPA Calculators & Formula Vault === */
+.lb-podium-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin-bottom:18px}
+.lb-podium-card{text-align:center;display:flex;flex-direction:column;align-items:center;gap:6px;padding:22px 18px}
+.lb-podium-card.lb-rank-1{border:2px solid #facc15;background:linear-gradient(155deg,var(--surface),#fefce8)}
+html[data-theme=dark] .lb-podium-card.lb-rank-1{background:linear-gradient(155deg,var(--surface),#713f1233)}
+.lb-podium-card.lb-me{box-shadow:0 12px 30px rgba(99,102,241,.2)}
+.lb-medal{font-size:28px;line-height:1}
+.lb-avatar{width:46px;height:46px;border-radius:50%;background:linear-gradient(135deg,#6366f1,#8b5cf6);color:#fff;font:800 18px Manrope;display:grid;place-items:center;margin:4px 0}
+.lb-podium-card h3{font-size:15.5px;margin:0;color:var(--text)}
+.lb-podium-card h3 span{color:var(--purple);font-size:12px}
+.lb-podium-card small{font-size:11px;color:var(--muted)}
+.lb-xp-big{font:800 28px Manrope;color:var(--purple);margin:4px 0}
+.lb-xp-big span{font-size:12px;color:var(--muted)}
+.lb-meta-row{display:flex;gap:10px;font-size:11px;color:var(--muted);font-weight:600}
+.lb-challenges-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.lb-challenge-card{border:1px solid var(--line);border-radius:13px;padding:13px;background:var(--surface-2);display:grid;gap:10px}
+.lb-challenge-card.done{border-color:#a7f3d0;background:#ecfdf522}
+.lb-challenge-top{display:flex;align-items:center;gap:9px}
+.lb-challenge-icon{font-size:20px;flex-shrink:0}
+.lb-challenge-top>div{flex:1;min-width:0}
+.lb-challenge-top b{display:block;font-size:12.5px;color:var(--text)}
+.lb-challenge-top small{display:block;font-size:10.5px;color:var(--muted)}
+.lb-row-me{background:var(--lavender)}
+
+.calc-top-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:18px}
+.calc-top-grid>*{min-width:0}
+.calc-result-box{margin-top:16px;padding:14px 16px;border-radius:12px;background:var(--surface-2);border:1px solid var(--line)}
+.calc-result-box.safe{background:#ecfdf5;border-color:#a7f3d0;color:#065f46}
+.calc-result-box.danger{background:#fef2f2;border-color:#fecaca;color:#991b1b}
+html[data-theme=dark] .calc-result-box.safe{background:#064e3b44;border-color:#065f46;color:#6ee7b7}
+html[data-theme=dark] .calc-result-box.danger{background:#7f1d1d44;border-color:#991b1b;color:#fca5a5}
+.calc-result-box strong{display:block;font:800 24px Manrope;margin-bottom:3px}
+.calc-result-box p{margin:0;font-size:12px;color:inherit}
+.calc-add-form{display:grid;grid-template-columns:1.5fr .7fr .7fr .7fr auto;gap:8px;align-items:center;margin-bottom:16px}
+.calc-add-form input{min-height:38px;border:1px solid var(--line);border-radius:8px;background:var(--surface-2);color:var(--text);padding:6px 10px;font-size:12px;width:100%}
+.att-cards-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.att-card{border:1px solid var(--line);border-top-width:3.5px;border-radius:13px;padding:14px;background:var(--surface-2);display:grid;gap:10px}
+.att-card.att-safe{border-top-color:#10b981}
+.att-card.att-danger{border-top-color:#ef4444}
+.att-card.att-neutral{border-top-color:#6366f1}
+.att-card-head{display:flex;align-items:flex-start;justify-content:space-between;gap:10px}
+.att-card-head b{display:block;font-size:13.5px;color:var(--text)}
+.att-card-head small{display:block;font-size:11px;color:var(--muted)}
+.att-pct{font:800 20px Manrope;color:var(--text)}
+.att-advice{margin:0;font-size:11.5px;color:var(--text);line-height:1.45}
+.att-actions{display:flex;align-items:center;gap:6px;flex-wrap:wrap;border-top:1px solid var(--line);padding-top:9px}
+
+.formula-filter-bar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:12px}
+.formula-filter-bar input{flex:1;min-width:220px;min-height:38px;border:1px solid var(--line);border-radius:9px;background:var(--surface-2);color:var(--text);padding:7px 12px;font-size:12.5px;outline:0}
+.formula-cat-pills{display:flex;flex-wrap:wrap;gap:7px}
+.formula-pill{padding:5px 12px;border-radius:99px;border:1px solid var(--line);background:var(--surface-2);color:var(--muted);font-size:11.5px;font-weight:700;transition:all .15s}
+.formula-pill:hover,.formula-pill.active{background:var(--purple);border-color:var(--purple);color:#fff}
+.formula-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.formula-card{display:flex;flex-direction:column;gap:10px;padding:18px}
+.formula-card.pinned{border-color:#c7d2fe;background:linear-gradient(135deg,var(--surface),var(--lavender))}
+.formula-card-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.formula-card-actions{display:flex;align-items:center;gap:6px}
+.formula-card h3{font-size:15px;margin:0;color:var(--text)}
+.formula-code-box{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:13px;font-weight:700;color:var(--purple);background:var(--surface-2);border:1px solid var(--line);border-radius:10px;padding:10px 12px;overflow-x:auto}
+.formula-exp{font-size:12px;color:var(--muted);margin:0;line-height:1.5}
+@media(max-width:960px){.lb-podium-grid,.lb-challenges-grid,.calc-top-grid,.att-cards-grid,.formula-grid{grid-template-columns:1fr}.calc-add-form{grid-template-columns:1fr 1fr}}
+
