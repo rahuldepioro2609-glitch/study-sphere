@@ -1,14 +1,35 @@
+import base64
 from datetime import date, timedelta
 from urllib.parse import urlsplit
 
-from flask import Blueprint, flash, redirect, render_template, request, url_for
+from flask import Blueprint, current_app, flash, redirect, render_template, request, url_for
 from flask_login import current_user, login_user, logout_user, login_required
 
 from common import commit_changes, parse_float, parse_int
 from extensions import db
 from models import User
+from services.mailer import is_smtp_configured, send_login_email
 
 bp = Blueprint("auth", __name__)
+
+MAX_AVATAR_BYTES = 1_500_000
+
+
+def _detect_image_mime(raw_bytes):
+    if raw_bytes.startswith(b"\x89PNG\r\n\x1a\n"):
+        return "image/png"
+    if raw_bytes.startswith(b"\xff\xd8\xff"):
+        return "image/jpeg"
+    if raw_bytes.startswith((b"GIF87a", b"GIF89a")):
+        return "image/gif"
+    if len(raw_bytes) >= 12 and raw_bytes[:4] == b"RIFF" and raw_bytes[8:12] == b"WEBP":
+        return "image/webp"
+    return None
+
+
+def _client_ip():
+    forwarded = request.headers.get("X-Forwarded-For", "").split(",")[0].strip()
+    return forwarded or request.remote_addr or ""
 
 
 @bp.route("/register", methods=["GET", "POST"])
@@ -33,6 +54,14 @@ def register():
             db.session.add(user)
             db.session.commit()
             login_user(user)
+            send_login_email(
+                current_app._get_current_object(),
+                user.name,
+                user.email,
+                ip_address=_client_ip(),
+                user_agent=request.headers.get("User-Agent", ""),
+                is_welcome=True,
+            )
             return redirect(url_for("dashboard.index"))
     return render_template("auth.html", mode="register")
 
@@ -55,6 +84,15 @@ def login():
                 )
                 user.last_active_date = today
             db.session.commit()
+            if getattr(user, "email_login_alerts", True):
+                send_login_email(
+                    current_app._get_current_object(),
+                    user.name,
+                    user.email,
+                    ip_address=_client_ip(),
+                    user_agent=request.headers.get("User-Agent", ""),
+                    is_welcome=False,
+                )
             next_url = request.args.get("next", "")
             parsed_next = urlsplit(next_url)
             if parsed_next.scheme or parsed_next.netloc or not parsed_next.path.startswith("/") or parsed_next.path.startswith("//"):
@@ -87,6 +125,8 @@ def profile():
             current_user.daily_focus_goal_mins = parse_int(
                 request.form.get("daily_focus_goal_mins"), "Focus goal", 5, 1440
             )
+            if "email_login_alerts_present" in request.form:
+                current_user.email_login_alerts = request.form.get("email_login_alerts") == "on"
             if (
                 not current_user.name
                 or len(current_user.name) > 100
@@ -96,10 +136,25 @@ def profile():
                 or len(current_user.semester) > 40
             ):
                 raise ValueError("Enter a name (up to 100 characters), course (up to 120) and semester (up to 40).")
+
+            if request.form.get("remove_avatar") == "1":
+                current_user.avatar_data = None
+
+            avatar_file = request.files.get("avatar_file")
+            if avatar_file and avatar_file.filename:
+                raw_bytes = avatar_file.read(MAX_AVATAR_BYTES + 1)
+                if len(raw_bytes) > MAX_AVATAR_BYTES:
+                    raise ValueError("Profile photo must be under 1.5 MB.")
+                mime = _detect_image_mime(raw_bytes)
+                if not mime:
+                    raise ValueError("Upload a valid PNG, JPG, WEBP, or GIF image.")
+                encoded = base64.b64encode(raw_bytes).decode("ascii")
+                current_user.avatar_data = f"data:{mime};base64,{encoded}"
+
             commit_changes()
             flash("Profile updated.", "success")
             return redirect(url_for("auth.profile"))
         except ValueError as exc:
             db.session.rollback()
             flash(str(exc), "error")
-    return render_template("profile.html")
+    return render_template("profile.html", smtp_configured=is_smtp_configured(current_app.config))

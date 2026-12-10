@@ -262,5 +262,75 @@ html[data-theme=dark] .opt-wrong{background:#7f1d1d55;color:#fecaca}
 .test-conceptual-box textarea{width:100%;border:1.5px solid var(--line);border-radius:10px;background:var(--surface-2);color:var(--text);padding:10px 12px;font-size:13px;resize:vertical}
 .topic-quiz-link{color:var(--text);transition:color .16s}
 .topic-quiz-link:hover{color:var(--purple);text-decoration:underline}
-@media(max-width:860px){.test-home-grid,.test-options-grid,.test-topic-grid,.test-review-options,.test-feature-list{grid-template-columns:1fr}.test-submit-bar{flex-direction:column;align-items:stretch}}
+.avatar,.top-avatar,.profile-avatar{overflow:hidden}
+.avatar-img{width:100%;height:100%;object-fit:cover;display:block}
+.form-grid .full{grid-column:1/-1}
+.avatar-upload-row{display:flex;flex-wrap:wrap;align-items:center;gap:12px}
+.avatar-upload-row input[type="file"]{flex:1;min-width:200px;padding:6px 8px}
+.inline-check{display:flex!important;align-items:center;gap:8px;font-weight:600!important;cursor:pointer}
+.inline-check input[type="checkbox"]{width:16px;height:16px;min-height:auto;accent-color:var(--purple);margin:0}
+
+/* === Depali AI Assistant & Command Palette === */
+.cmd-trigger{display:inline-flex;align-items:center;gap:10px;border:1px solid var(--line);background:var(--surface-2);color:var(--muted);padding:5px 10px;border-radius:10px;font-size:11.5px;transition:border-color .16s,color .16s}
+.cmd-trigger:hover{border-color:var(--purple);color:var(--text)}
+.cmd-trigger kbd{background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:1px 6px;font-size:10px;font-weight:700;color:var(--text)}
+.cmd-backdrop{position:fixed;inset:0;background:rgba(15,23,42,.52);backdrop-filter:blur(4px);z-index:90;display:grid;place-items:start center;padding:11vh 16px 20px}
+.cmd-backdrop[hidden]{display:none}
+.cmd-modal{width:min(100%,560px);background:var(--surface);border:1px solid var(--line);border-radius:16px;box-shadow:0 24px 64px rgba(15,23,42,.28);overflow:hidden}
+.cmd-input-row{display:flex;align-items:center;gap:10px;padding:13px 16px;border-bottom:1px solid var(--line)}
+.cmd-input-row span{color:var(--purple);font-weight:800}
+.cmd-input-row input{flex:1;border:0;background:transparent;color:var(--text);outline:0;font-size:14px}
+.cmd-esc{border:1px solid var(--line);background:var(--surface-2);color:var(--muted);border-radius:6px;padding:3px 7px;font-size:10px;font-weight:700}
+.cmd-results{max-height:360px;overflow:auto;padding:8px}
+.cmd-item{display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:10px;transition:background .14s}
+.cmd-item:hover{background:var(--lavender)}
+.cmd-item b{display:block;font-size:13px;color:var(--text)}
+.cmd-item small{display:block;font-size:11px;color:var(--muted)}
+.cmd-type{font-size:10px;font-weight:700;padding:3px 8px;border-radius:99px;background:var(--surface-2);border:1px solid var(--line);color:var(--purple);flex-shrink:0}
+.cmd-empty{padding:24px;text-align:center;font-size:12.5px;color:var(--muted)}
+
+.depali-page-grid{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(260px,.7fr);gap:16px;align-items:start}
+.depali-chat-panel{display:flex;flex-direction:column;min-height:560px;padding:0;overflow:hidden}
+.depali-chat-header{display:flex;align-items:center;gap:14px;padding:18px 22px;border-bottom:1px solid var(--line);background:linear-gradient(120deg,var(--surface),var(--lavender))}
+.depali-avatar-badge{width:48px;height:48px;border-radius:50%;overflow:hidden;flex-shrink:0;box-shadow:0 6px 18px rgba(139,92,246,.32)}
+.depali-avatar-badge svg{width:100%;height:100%;display:block}
+.depali-online-pill{font-size:10.5px;font-weight:700;color:#059669;background:#ecfdf5;padding:3px 8px;border-radius:99px;margin-left:6px;vertical-align:middle}
+.depali-messages{flex:1;padding:18px 22px;display:flex;flex-direction:column;gap:12px;max-height:420px;overflow-y:auto}
+.depali-bubble{max-width:85%;padding:13px 15px;border-radius:14px;border:1px solid var(--line);background:var(--surface-2)}
+.depali-bubble.user{align-self:flex-end;background:linear-gradient(135deg,#6366f1,#4f46e5);color:#fff;border-color:transparent}
+.depali-bubble.user .depali-bubble-meta{color:rgba(255,255,255,.8)}
+.depali-bubble-meta{display:flex;justify-content:space-between;gap:12px;font-size:10.5px;color:var(--muted);margin-bottom:5px}
+.depali-bubble-text{font-size:13px;line-height:1.55;white-space:pre-wrap;overflow-wrap:anywhere}
+.depali-bubble-actions{margin-top:8px;display:flex;justify-content:flex-end}
+.depali-save-note-btn{border:1px solid var(--line);background:var(--surface);color:var(--purple);font-size:11px;font-weight:700;padding:4px 10px;border-radius:8px}
+.depali-save-note-btn:hover{background:var(--lavender)}
+.depali-quick-prompts{display:flex;flex-wrap:wrap;gap:8px;padding:10px 20px;border-top:1px solid var(--line);background:var(--surface-2)}
+.depali-chip{border:1px solid var(--line);background:var(--surface);color:var(--text);font-size:11.5px;font-weight:600;padding:6px 12px;border-radius:99px;transition:border-color .16s,background .16s}
+.depali-chip:hover{border-color:var(--purple);background:var(--lavender);color:var(--purple)}
+.depali-input-bar{display:flex;gap:10px;padding:14px 18px;border-top:1px solid var(--line);background:var(--surface)}
+.depali-input-bar input{flex:1;min-height:42px;border:1px solid var(--line);border-radius:10px;background:var(--surface-2);color:var(--text);padding:8px 13px;font-size:13px;outline:0}
+.depali-input-bar input:focus{border-color:var(--purple)}
+.depali-side-stack{display:grid;gap:16px}
+.depali-priority-list{display:grid;gap:8px}
+.depali-priority-item{text-align:left;border-radius:10px;padding:9px 12px;display:flex;align-items:center;gap:8px}
+.depali-priority-item span{color:var(--purple)}
+
+.depali-widget{position:fixed;right:22px;bottom:22px;z-index:60}
+.depali-fab{display:inline-flex;align-items:center;gap:10px;border:0;border-radius:99px;padding:6px 16px 6px 6px;background:linear-gradient(135deg,#6366f1,#ec4899);color:#fff;font-weight:700;font-size:12.5px;box-shadow:0 12px 28px rgba(99,102,241,.36);transition:transform .18s}
+.depali-fab:hover{transform:translateY(-2px)}
+.depali-fab-avatar{width:34px;height:34px;border-radius:50%;overflow:hidden;display:block;border:2px solid rgba(255,255,255,.7)}
+.depali-drawer{position:absolute;right:0;bottom:56px;width:min(360px,calc(100vw - 28px));height:450px;background:var(--surface);border:1px solid var(--line);border-radius:18px;box-shadow:0 24px 60px rgba(15,23,42,.24);display:flex;flex-direction:column;overflow:hidden}
+.depali-drawer[hidden]{display:none}
+.depali-drawer-head{display:flex;align-items:center;justify-content:space-between;padding:13px 16px;background:linear-gradient(135deg,#6366f1,#8b5cf6);color:#fff}
+.depali-drawer-head b{display:block;font-size:13.5px}
+.depali-drawer-head small{font-size:10.5px;opacity:.88}
+.depali-drawer-head-actions{display:flex;align-items:center;gap:8px}
+.depali-drawer-head-actions a,.depali-drawer-head-actions button{width:26px;height:26px;border-radius:8px;border:0;background:rgba(255,255,255,.18);color:#fff;display:grid;place-items:center;font-size:14px}
+.depali-drawer-body{flex:1;padding:12px;overflow-y:auto;display:flex;flex-direction:column;gap:8px;background:var(--surface-2)}
+.depali-mini-bubble{max-width:86%;padding:9px 12px;border-radius:12px;font-size:12px;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere;background:var(--surface);border:1px solid var(--line);color:var(--text)}
+.depali-mini-bubble.user{align-self:flex-end;background:var(--purple);color:#fff;border-color:transparent}
+.depali-drawer-form{display:flex;gap:8px;padding:10px;border-top:1px solid var(--line);background:var(--surface)}
+.depali-drawer-form input{flex:1;min-height:36px;border:1px solid var(--line);border-radius:9px;background:var(--surface-2);color:var(--text);padding:6px 10px;font-size:12px;outline:0}
+.depali-drawer-form button{padding:8px 13px}
+@media(max-width:860px){.test-home-grid,.test-options-grid,.test-topic-grid,.test-review-options,.test-feature-list,.depali-page-grid{grid-template-columns:1fr}.test-submit-bar{flex-direction:column;align-items:stretch}.cmd-trigger span{display:none}}
 

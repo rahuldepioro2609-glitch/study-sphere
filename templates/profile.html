@@ -2,5 +2,79 @@
 {% block title %}Profile{% endblock %}{% block breadcrumb %}Profile{% endblock %}
 {% block content %}
 <div class="page-heading"><div><div class="eyebrow">YOUR ACCOUNT</div><h1>Profile & goals</h1><p>Personalize StudySphere around your learning routine.</p></div></div>
-<div class="profile-layout"><article class="panel profile-card"><div class="profile-identity"><div class="profile-avatar">{{ current_user.name[:1]|upper }}</div><div><h2>{{ current_user.name }}</h2><p>{{ current_user.email }}</p></div></div><form method="post" class="form-grid"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><label>Full name<input name="name" required maxlength="100" value="{{ current_user.name }}"></label><label>Email address<input disabled value="{{ current_user.email }}"><small>Email address cannot be changed here.</small></label><label>Course<input name="course" required maxlength="120" value="{{ current_user.course }}"></label><label>Semester<input name="semester" required maxlength="40" value="{{ current_user.semester }}"></label><label>Daily study goal (hours)<input type="number" name="daily_study_goal_hours" min=".5" max="16" step=".5" required value="{{ current_user.daily_study_goal_hours }}"></label><label>Daily focus goal (minutes)<input type="number" name="daily_focus_goal_mins" min="5" max="1440" step="5" required value="{{ current_user.daily_focus_goal_mins }}"></label><div class="form-submit"><button class="btn-primary">Save profile <span>→</span></button></div></form></article><aside class="panel goal-card"><div class="feature-icon purple">✦</div><h2>Your routine</h2><p>Use your daily targets to pace planner recommendations and celebrate progress as it builds.</p><div class="goal-stat"><span>Study goal</span><b>{{ current_user.daily_study_goal_hours }} hours / day</b></div><div class="goal-stat"><span>Focus goal</span><b>{{ current_user.daily_focus_goal_mins }} minutes / day</b></div></aside></div>
+<div class="profile-layout">
+  <article class="panel profile-card">
+    <div class="profile-identity">
+      <div class="profile-avatar" id="profileAvatarPreview">
+        {% if current_user.avatar_data %}
+          <img class="avatar-img" src="{{ current_user.avatar_data }}" alt="{{ current_user.name }}">
+        {% else %}
+          {{ current_user.name[:1]|upper }}
+        {% endif %}
+      </div>
+      <div>
+        <h2>{{ current_user.name }}</h2>
+        <p>{{ current_user.email }}</p>
+      </div>
+    </div>
+    <form method="post" enctype="multipart/form-data" class="form-grid">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="email_login_alerts_present" value="1">
+      <label class="full">Profile photo
+        <div class="avatar-upload-row">
+          <input type="file" name="avatar_file" id="avatarFileInput" accept="image/png,image/jpeg,image/webp,image/gif">
+          {% if current_user.avatar_data %}
+          <label class="inline-check"><input type="checkbox" name="remove_avatar" value="1"> Remove current photo</label>
+          {% endif %}
+        </div>
+        <small>PNG, JPG, WEBP, or GIF up to 1.5 MB.</small>
+      </label>
+      <label>Full name<input name="name" required maxlength="100" value="{{ current_user.name }}"></label>
+      <label>Email address<input disabled value="{{ current_user.email }}"><small>Email address cannot be changed here.</small></label>
+      <label>Course<input name="course" required maxlength="120" value="{{ current_user.course }}"></label>
+      <label>Semester<input name="semester" required maxlength="40" value="{{ current_user.semester }}"></label>
+      <label>Daily study goal (hours)<input type="number" name="daily_study_goal_hours" min=".5" max="16" step=".5" required value="{{ current_user.daily_study_goal_hours }}"></label>
+      <label>Daily focus goal (minutes)<input type="number" name="daily_focus_goal_mins" min="5" max="1440" step="5" required value="{{ current_user.daily_focus_goal_mins }}"></label>
+      <label class="full inline-check">
+        <input type="checkbox" name="email_login_alerts" {% if current_user.email_login_alerts %}checked{% endif %}>
+        Send me an email notification after login
+      </label>
+      <div class="form-submit"><button class="btn-primary">Save profile <span>→</span></button></div>
+    </form>
+  </article>
+  <aside class="panel goal-card">
+    <div class="feature-icon purple">✦</div>
+    <h2>Your routine</h2>
+    <p>Use your daily targets to pace planner recommendations and celebrate progress as it builds.</p>
+    <div class="goal-stat"><span>Study goal</span><b>{{ current_user.daily_study_goal_hours }} hours / day</b></div>
+    <div class="goal-stat"><span>Focus goal</span><b>{{ current_user.daily_focus_goal_mins }} minutes / day</b></div>
+    <div class="goal-stat"><span>Login email alerts</span><b>{{ 'Enabled' if current_user.email_login_alerts else 'Paused' }}</b></div>
+    {% if not smtp_configured %}
+    <p class="small-note" style="margin-top:10px;">Set <code>SMTP_USER</code> and <code>SMTP_PASSWORD</code> in environment variables to deliver live login emails.</p>
+    {% endif %}
+  </aside>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+(() => {
+  const input = document.getElementById("avatarFileInput");
+  const preview = document.getElementById("profileAvatarPreview");
+  if (!input || !preview) return;
+  input.addEventListener("change", () => {
+    const file = input.files && input.files[0];
+    if (!file || !file.type.startsWith("image/")) return;
+    const reader = new FileReader();
+    reader.onload = (e) => {
+      preview.innerHTML = "";
+      const img = document.createElement("img");
+      img.className = "avatar-img";
+      img.src = e.target.result;
+      img.alt = "Profile photo preview";
+      preview.appendChild(img);
+    };
+    reader.readAsDataURL(file);
+  });
+})();
+</script>
 {% endblock %}

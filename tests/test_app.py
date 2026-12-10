@@ -1,5 +1,7 @@
+import io
 import json
 import unittest
+from unittest.mock import patch
 from datetime import date, timedelta
 
 from app import create_app
@@ -323,6 +325,101 @@ class StudySphereFlowTests(unittest.TestCase):
         }).status_code, 302)
         self.assertEqual(other.get(f"/tests/{attempt_id}").status_code, 404)
         self.assertEqual(self._post(f"/tests/{attempt_id}/submit", {}, client=other).status_code, 404)
+
+    def test_profile_photo_upload_removal_and_login_email_trigger(self):
+        tiny_png = (
+            b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR\x00\x00\x00\x01\x00\x00\x00\x01"
+            b"\x08\x06\x00\x00\x00\x1f\x15\xc4\x89\x00\x00\x00\rIDATx\x9cc````\x00\x00"
+            b"\x00\x05\x00\x01\r\n-\xb4\x00\x00\x00\x00IEND\xaeB`\x82"
+        )
+        token = self._csrf(self.client, "/profile")
+        resp = self.client.post(
+            "/profile",
+            data={
+                "csrf_token": token,
+                "email_login_alerts_present": "1",
+                "email_login_alerts": "on",
+                "name": "Alex Student",
+                "course": "B.Tech CS",
+                "semester": "Semester 6",
+                "daily_study_goal_hours": "4",
+                "daily_focus_goal_mins": "90",
+                "avatar_file": (io.BytesIO(tiny_png), "avatar.png"),
+            },
+            content_type="multipart/form-data",
+            follow_redirects=False,
+        )
+        self.assertEqual(resp.status_code, 302)
+        with self.app.app_context():
+            user = User.query.filter_by(email="alex@example.test").first()
+            self.assertIsNotNone(user.avatar_data)
+            self.assertTrue(user.avatar_data.startswith("data:image/png;base64,"))
+            self.assertTrue(user.email_login_alerts)
+
+        page = self.client.get("/profile")
+        self.assertIn(b"data:image/png;base64,", page.data)
+
+        # Remove photo and disable login email alerts
+        resp = self._post("/profile", {
+            "email_login_alerts_present": "1",
+            "remove_avatar": "1",
+            "name": "Alex Student",
+            "course": "B.Tech CS",
+            "semester": "Semester 6",
+            "daily_study_goal_hours": "4",
+            "daily_focus_goal_mins": "90",
+        })
+        self.assertEqual(resp.status_code, 302)
+        with self.app.app_context():
+            user = User.query.filter_by(email="alex@example.test").first()
+            self.assertIsNone(user.avatar_data)
+            self.assertFalse(user.email_login_alerts)
+            user.email_login_alerts = True
+            db.session.commit()
+
+        # Verify login calls send_login_email when alerts are enabled
+        with patch("blueprints.auth.send_login_email") as mock_send:
+            other = self.app.test_client()
+            login_token = self._csrf(other, "/login")
+            login_resp = other.post("/login", data={
+                "csrf_token": login_token,
+                "email": "alex@example.test",
+                "password": "securepass123",
+            })
+            self.assertEqual(login_resp.status_code, 302)
+            self.assertEqual(mock_send.call_count, 1)
+
+    def test_depali_ai_assistant_save_note_and_command_search(self):
+        self.assertEqual(self.client.get("/assistant/").status_code, 200)
+        token = self._csrf(self.client, "/assistant/")
+        chat_resp = self.client.post(
+            "/assistant/chat",
+            json={"message": "Hi Depali, what should I study today?"},
+            headers={"X-CSRF-Token": token},
+        )
+        self.assertEqual(chat_resp.status_code, 200)
+        data = chat_resp.get_json()
+        self.assertIn("Depali", data["reply"])
+        self.assertIn("Depali", data["source"])
+
+        hist = self.client.get("/assistant/history").get_json()
+        self.assertEqual(len(hist["messages"]), 2)
+
+        save_resp = self.client.post(
+            "/assistant/save-note",
+            json={"title": "Depali Plan", "content": data["reply"]},
+            headers={"X-CSRF-Token": token},
+        )
+        self.assertEqual(save_resp.status_code, 200)
+        with self.app.app_context():
+            self.assertIsNotNone(StickyNote.query.filter_by(title="Depali Plan").first())
+
+        search_resp = self.client.get("/assistant/search?q=depali").get_json()
+        self.assertTrue(any("Depali" in r["title"] for r in search_resp["results"]))
+
+        clear_resp = self._post("/assistant/clear", {})
+        self.assertEqual(clear_resp.status_code, 302)
+        self.assertEqual(len(self.client.get("/assistant/history").get_json()["messages"]), 0)
 
 
 if __name__ == "__main__":

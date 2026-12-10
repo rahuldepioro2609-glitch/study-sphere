@@ -31,4 +31,10 @@ class Config:
     REMEMBER_COOKIE_SECURE = os.environ.get("STUDYSPHERE_SECURE_COOKIES") == "1"
     GEMINI_API_KEY = os.environ.get("GEMINI_API_KEY", "").strip()
     GEMINI_MODEL = os.environ.get("GEMINI_MODEL", "gemini-2.0-flash").strip()
+    SMTP_HOST = os.environ.get("SMTP_HOST", "smtp.gmail.com").strip()
+    SMTP_PORT = int(os.environ.get("SMTP_PORT", "587") or "587")
+    SMTP_USER = os.environ.get("SMTP_USER", "").strip()
+    SMTP_PASSWORD = os.environ.get("SMTP_PASSWORD", "").strip()
+    SMTP_FROM = os.environ.get("SMTP_FROM", "").strip()
+    SMTP_USE_TLS = os.environ.get("SMTP_USE_TLS", "1").strip() != "0"
 

@@ -249,3 +249,124 @@ function initFocusTimer(config) {
   });
   render();
 }
+
+(() => {
+  const csrf = document.querySelector('meta[name="csrf-token"]')?.content || "";
+
+  // Global Cmd/Ctrl + K Command Palette
+  const backdrop = document.getElementById("cmdBackdrop");
+  const openBtn = document.getElementById("cmdPaletteOpen");
+  const closeBtn = document.getElementById("cmdClose");
+  const cmdInput = document.getElementById("cmdInput");
+  const cmdResults = document.getElementById("cmdResults");
+
+  async function loadCmdResults(query) {
+    if (!cmdResults) return;
+    try {
+      const res = await fetch(`/assistant/search?q=${encodeURIComponent(query || "")}`);
+      if (!res.ok) return;
+      const data = await res.json();
+      const items = data.results || [];
+      if (!items.length) {
+        cmdResults.innerHTML = '<div class="cmd-empty">No matching pages, subjects, or topics.</div>';
+        return;
+      }
+      cmdResults.innerHTML = items.map((item) => (
+        `<a class="cmd-item" href="${item.url}"><span class="cmd-type">${item.type}</span><div><b>${item.title}</b><small>${item.subtitle}</small></div></a>`
+      )).join("");
+    } catch {
+      cmdResults.innerHTML = "";
+    }
+  }
+
+  function openCmd() {
+    if (!backdrop) return;
+    backdrop.hidden = false;
+    cmdInput?.focus();
+    loadCmdResults(cmdInput?.value || "");
+  }
+  function closeCmd() {
+    if (backdrop) backdrop.hidden = true;
+  }
+
+  openBtn?.addEventListener("click", openCmd);
+  closeBtn?.addEventListener("click", closeCmd);
+  backdrop?.addEventListener("click", (e) => { if (e.target === backdrop) closeCmd(); });
+  cmdInput?.addEventListener("input", () => loadCmdResults(cmdInput.value));
+  document.addEventListener("keydown", (e) => {
+    if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+      e.preventDefault();
+      if (backdrop?.hidden) openCmd(); else closeCmd();
+    } else if (e.key === "Escape" && backdrop && !backdrop.hidden) {
+      closeCmd();
+    }
+  });
+
+  // Floating Depali AI Assistant Widget
+  const fab = document.getElementById("depaliFab");
+  const drawer = document.getElementById("depaliDrawer");
+  const closeDepali = document.getElementById("depaliClose");
+  const drawerBody = document.getElementById("depaliDrawerMessages");
+  const drawerForm = document.getElementById("depaliDrawerForm");
+  const drawerInput = document.getElementById("depaliDrawerInput");
+  let loadedHistory = false;
+
+  function renderWidgetBubble(role, text) {
+    if (!drawerBody) return null;
+    const div = document.createElement("div");
+    div.className = "depali-mini-bubble " + role;
+    div.textContent = text;
+    drawerBody.appendChild(div);
+    drawerBody.scrollTop = drawerBody.scrollHeight;
+    return div;
+  }
+
+  async function ensureHistory() {
+    if (loadedHistory || !drawerBody) return;
+    loadedHistory = true;
+    try {
+      const res = await fetch("/assistant/history");
+      const data = await res.json();
+      const msgs = data.messages || [];
+      if (!msgs.length) {
+        renderWidgetBubble("assistant", "Hi! Main Depali hoon, aapki Gemini AI study assistant. Aaj kis topic me help chahiye?");
+      } else {
+        msgs.forEach((m) => renderWidgetBubble(m.role, m.content));
+      }
+    } catch {
+      renderWidgetBubble("assistant", "Hi! Main Depali hoon. Apna sawal poochein!");
+    }
+  }
+
+  fab?.addEventListener("click", () => {
+    if (!drawer) return;
+    drawer.hidden = !drawer.hidden;
+    if (!drawer.hidden) {
+      ensureHistory();
+      drawerInput?.focus();
+    }
+  });
+  closeDepali?.addEventListener("click", () => { if (drawer) drawer.hidden = true; });
+
+  drawerForm?.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const text = (drawerInput?.value || "").trim();
+    if (!text) return;
+    renderWidgetBubble("user", text);
+    drawerInput.value = "";
+    const typing = renderWidgetBubble("assistant", "Depali is thinking...");
+    try {
+      const res = await fetch("/assistant/chat", {
+        method: "POST",
+        headers: {"Content-Type": "application/json", "X-CSRF-Token": csrf},
+        body: JSON.stringify({message: text}),
+      });
+      const data = await res.json();
+      typing?.remove();
+      renderWidgetBubble("assistant", res.ok ? data.reply : (data.error || "Could not get a reply."));
+    } catch {
+      typing?.remove();
+      renderWidgetBubble("assistant", "Network error. Please try again.");
+    }
+  });
+})();

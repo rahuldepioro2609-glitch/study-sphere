@@ -416,3 +416,121 @@ def generate_ai_study_plan_items(
             "plan_type": period if period in ("Daily", "Weekly", "Monthly") else "Weekly",
         })
     return sessions
+
+
+def _call_gemini_chat(system_instruction, history_messages, user_message, timeout=20):
+    api_key = _gemini_key()
+    if not api_key:
+        return None
+    url = (
+        f"https://generativelanguage.googleapis.com/v1beta/models/"
+        f"{_gemini_model()}:generateContent?key={api_key}"
+    )
+    contents = []
+    for item in (history_messages or [])[-8:]:
+        role = "model" if item.get("role") == "assistant" else "user"
+        text = str(item.get("content") or "").strip()
+        if text:
+            contents.append({"role": role, "parts": [{"text": text}]})
+    contents.append({"role": "user", "parts": [{"text": user_message}]})
+    payload = json.dumps({
+        "system_instruction": {"parts": [{"text": system_instruction}]},
+        "contents": contents,
+        "generationConfig": {"temperature": 0.65, "maxOutputTokens": 700},
+    }).encode("utf-8")
+    req = urllib.request.Request(url, data=payload, headers={"Content-Type": "application/json"})
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as resp:
+            data = json.loads(resp.read().decode("utf-8"))
+        text = data["candidates"][0]["content"]["parts"][0]["text"].strip()
+        return text or None
+    except (urllib.error.URLError, KeyError, ValueError, TypeError, json.JSONDecodeError):
+        return None
+
+
+def ask_depali_assistant(user_message, student_context, history=None):
+    """Depali AI Assistant powered by Google Gemini with smart context-aware fallback."""
+    question = (user_message or "").strip()
+    if not question:
+        return "Hi! Main Depali hoon, aapki AI study assistant. Aaj kis subject ya topic me help chahiye?", "Depali AI"
+
+    name = student_context.get("name", "Student")
+    course = student_context.get("course", "")
+    semester = student_context.get("semester", "")
+    subjects = student_context.get("subjects", [])
+    weak_topics = student_context.get("weak_topics", [])
+    pending_topics = student_context.get("pending_topics", [])
+    avg_score = student_context.get("avg_score", 0)
+    study_goal = student_context.get("study_goal", 3.0)
+
+    context_block = (
+        f"Student Name: {name}\n"
+        f"Course/Semester: {course} ({semester})\n"
+        f"Daily Study Goal: {study_goal} hrs/day\n"
+        f"Average Quiz/Marks Score: {avg_score}%\n"
+        f"Subjects: {', '.join(subjects[:12]) or 'None added yet'}\n"
+        f"Weak Topics (priority): {', '.join(weak_topics[:8]) or 'None detected yet'}\n"
+        f"Pending Syllabus Topics: {', '.join(pending_topics[:10]) or 'All caught up'}\n"
+    )
+    system_instruction = (
+        "You are Depali, a warm, encouraging, intelligent female AI study assistant built inside StudySphere "
+        "and powered by Google Gemini. Always identify yourself as Depali AI Assistant when greeted or asked. "
+        "Reply in the same language the student uses (English, Hindi, or Hinglish). "
+        "Give clear, practical, structured explanations, memory tricks, exam tips, and personalized guidance "
+        "grounded in the student's live StudySphere context below. Keep responses concise (under 220 words unless asked for detail).\n\n"
+        f"LIVE STUDENT CONTEXT:\n{context_block}"
+    )
+
+    ai_reply = _call_gemini_chat(system_instruction, history, question, timeout=20)
+    if ai_reply:
+        return ai_reply, "Depali AI · Gemini"
+
+    # Smart context-aware fallback when GEMINI_API_KEY is not configured
+    q_low = question.lower()
+    if any(w in q_low for w in ("hi", "hello", "hey", "namaste", "who are you", "kaun ho")):
+        weak_hint = f" Abhi aapke weak topics me {weak_topics[0]} top priority par hai." if weak_topics else ""
+        return (
+            f"Hi {name}! Main **Depali**, aapki StudySphere AI Assistant hoon.{weak_hint} "
+            "Aap mujhse kisi bhi concept ka simple explanation, exam revision plan, ya weak topics par strategy pooch sakte ho."
+        ), "Depali AI · Smart Mode"
+
+    if any(w in q_low for w in ("weak", "kamzor", "improve", "score", "marks")):
+        if weak_topics:
+            bullets = "\n".join(f"- {item}" for item in weak_topics[:4])
+            return (
+                f"{name}, aapke recent quizzes aur marks ke hisaab se in topics par sabse pehle focus karein:\n{bullets}\n\n"
+                "Tip: Har weak topic par 10-question Medium quiz attempt karein aur galat answers ke explanations notes me save karein."
+            ), "Depali AI · Smart Mode"
+        return (
+            f"{name}, abhi koi weak topic detect nahi hua hai (Average: {avg_score}%). "
+            "Syllabus page se kisi bhi topic par click karke AI Quiz dein, main turant aapke weak areas identify kar dungi."
+        ), "Depali AI · Smart Mode"
+
+    if any(w in q_low for w in ("plan", "schedule", "timetable", "study next", "kya padhu", "today")):
+        focus_items = weak_topics[:2] + [t for t in pending_topics if t not in weak_topics][:2]
+        if focus_items:
+            steps = "\n".join(f"{idx}. **{item}** — 45 min focused revision + 10 min quick quiz" for idx, item in enumerate(focus_items, 1))
+            return (
+                f"Aaj ke {study_goal}h target ke liye mera suggested mini-plan:\n{steps}\n\n"
+                "Full Daily/Weekly/Monthly timetable ke liye Study Planner me **Auto-Generate Plan** use karein."
+            ), "Depali AI · Smart Mode"
+        return (
+            f"Aapka daily target {study_goal} hours hai. Pehle Syllabus me apne subjects/topics import karein, "
+            "phir main aapke weak topics ke hisaab se exact slot-by-slot plan bana dungi."
+        ), "Depali AI · Smart Mode"
+
+    if any(w in q_low for w in ("syllabus", "pending", "remaining", "topic")):
+        if pending_topics:
+            items = "\n".join(f"- {t}" for t in pending_topics[:5])
+            return (
+                f"Aapke remaining syllabus topics:\n{items}\n\n"
+                "Kisi bhi topic par click karke turant topic-wise AI Quiz start kar sakte hain."
+            ), "Depali AI · Smart Mode"
+        return "Aapke syllabus me abhi koi pending topic nahi hai! Naya syllabus upload/paste karne ke liye Syllabus Tracker kholein.", "Depali AI · Smart Mode"
+
+    return (
+        f"Main **Depali AI Assistant** hoon — maine aapka sawal note kar liya: *\"{question[:120]}\"*.\n\n"
+        f"- **Quick Strategy:** Is topic ko 3 steps me padhein: (1) Core definition & diagram, (2) 2 solved examples, (3) 5-question AI Quiz.\n"
+        f"- **Your Current Focus:** {', '.join((weak_topics or pending_topics)[:3]) or 'Add a subject in Syllabus to personalize further'}.\n\n"
+        "Live Google Gemini answers ke liye environment me `GEMINI_API_KEY` set kar dein."
+    ), "Depali AI · Smart Mode"

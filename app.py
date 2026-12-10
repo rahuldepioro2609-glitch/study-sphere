@@ -24,6 +24,10 @@ def enable_sqlite_foreign_keys(dbapi_connection, _connection_record):
 def _ensure_schema_columns():
     inspector = inspect(db.engine)
     migrations = {
+        "user": [
+            ("avatar_data", "TEXT"),
+            ("email_login_alerts", "BOOLEAN NOT NULL DEFAULT 1"),
+        ],
         "topic": [
             ("unit_name", "VARCHAR(120) NOT NULL DEFAULT 'Unit 1'"),
         ],
@@ -59,8 +63,8 @@ def create_app(test_config=None):
     login_manager.session_protection = "strong"
     cache.init_app(app)
 
-    from blueprints import ai_test, analytics, auth, dashboard, focus, marks, notes, planner, reports, syllabus
-    for module in (auth, dashboard, marks, planner, syllabus, ai_test, focus, notes, analytics, reports):
+    from blueprints import ai_test, analytics, assistant, auth, dashboard, focus, marks, notes, planner, reports, syllabus
+    for module in (auth, dashboard, marks, planner, syllabus, ai_test, assistant, focus, notes, analytics, reports):
         app.register_blueprint(module.bp)
 
     @login_manager.user_loader

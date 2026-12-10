@@ -1,0 +1,214 @@
+{% extends "base.html" %}
+{% block title %}Depali AI Assistant{% endblock %}{% block breadcrumb %}Depali AI Assistant{% endblock %}
+{% block content %}
+<div class="page-heading">
+  <div>
+    <div class="eyebrow">POWERED BY GOOGLE GEMINI</div>
+    <h1>Depali AI Assistant</h1>
+    <p>Your personal female AI study mentor — knows your syllabus, weak topics, and study goals.</p>
+  </div>
+  <div class="heading-actions">
+    <a class="btn-outline" href="{{ url_for('ai_test.index') }}">✦ AI Quiz</a>
+    <form method="post" action="{{ url_for('assistant.clear') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button class="btn-outline" type="submit">Clear chat</button>
+    </form>
+  </div>
+</div>
+
+<div class="depali-page-grid">
+  <section class="panel depali-chat-panel">
+    <div class="depali-chat-header">
+      <div class="depali-avatar-badge" aria-hidden="true">
+        <svg viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <circle cx="32" cy="32" r="32" fill="url(#depaliGradPage)"/>
+          <path d="M18 30C18 19 24 14 32 14C40 14 46 19 46 30C46 36 44 41 42 44H22C20 41 18 36 18 30Z" fill="#2e1065"/>
+          <circle cx="32" cy="31" r="10.5" fill="#fde68a"/>
+          <path d="M22 28C24 22 29 20 35 21C39 22 41 25 42 29C38 26 31 25 22 28Z" fill="#2e1065"/>
+          <circle cx="28.5" cy="31.5" r="1.4" fill="#1e1b4b"/>
+          <circle cx="35.5" cy="31.5" r="1.4" fill="#1e1b4b"/>
+          <path d="M29 36C30.8 37.6 33.2 37.6 35 36" stroke="#b45309" stroke-width="1.6" stroke-linecap="round"/>
+          <path d="M17 55C19 46 25 43 32 43C39 43 45 46 47 55" fill="#ffffff" fill-opacity="0.92"/>
+          <defs>
+            <linearGradient id="depaliGradPage" x1="0" y1="0" x2="64" y2="64" gradientUnits="userSpaceOnUse">
+              <stop stop-color="#8b5cf6"/>
+              <stop offset="1" stop-color="#ec4899"/>
+            </linearGradient>
+          </defs>
+        </svg>
+      </div>
+      <div>
+        <h2>Depali <span class="depali-online-pill">● Online</span></h2>
+        <p>Personal Study Mentor · English, Hindi &amp; Hinglish</p>
+      </div>
+    </div>
+
+    <div class="depali-messages" id="depaliPageMessages">
+      {% if not messages %}
+      <div class="depali-bubble assistant">
+        <div class="depali-bubble-meta"><b>Depali AI Assistant</b> · Ready to help</div>
+        <div class="depali-bubble-text">Hi {{ current_user.name }}! Main <b>Depali</b> hoon, aapki StudySphere AI Assistant. Aap mujhse kisi bhi subject ka concept, weak topics par revision strategy, ya quick memory tricks pooch sakte ho.</div>
+      </div>
+      {% endif %}
+      {% for msg in messages %}
+      <div class="depali-bubble {{ msg.role }}">
+        <div class="depali-bubble-meta">
+          <b>{{ 'You' if msg.role == 'user' else 'Depali AI Assistant' }}</b>
+          <span>{{ msg.source }} · {{ msg.created_at.strftime('%H:%M') }}</span>
+        </div>
+        <div class="depali-bubble-text">{{ msg.content }}</div>
+        {% if msg.role == 'assistant' %}
+        <div class="depali-bubble-actions">
+          <button type="button" class="depali-save-note-btn" data-content="{{ msg.content|e }}">📌 Save to Notes</button>
+        </div>
+        {% endif %}
+      </div>
+      {% endfor %}
+    </div>
+
+    <div class="depali-quick-prompts">
+      <button type="button" class="depali-chip" data-prompt="Explain my weakest topic in simple Hinglish with an example">Explain my weakest topic</button>
+      <button type="button" class="depali-chip" data-prompt="What should I study today based on my weak topics and pending syllabus?">What should I study today?</button>
+      <button type="button" class="depali-chip" data-prompt="Give me 5 exam-ready revision tips and memory tricks for my subjects">Exam memory tricks</button>
+      <button type="button" class="depali-chip" data-prompt="Summarize my pending syllabus and tell me how to finish it fast">Pending syllabus strategy</button>
+    </div>
+
+    <form class="depali-input-bar" id="depaliPageForm">
+      <input type="text" id="depaliPageInput" placeholder="Ask Depali anything about your syllabus, doubts, or exam prep..." maxlength="2000" required autocomplete="off">
+      <button class="btn-primary" type="submit" id="depaliPageSend">Ask Depali →</button>
+    </form>
+  </section>
+
+  <aside class="depali-side-stack">
+    <div class="panel">
+      <div class="panel-heading">
+        <div>
+          <h2>Depali's Live Context</h2>
+          <p>Automatically synced with your StudySphere data</p>
+        </div>
+      </div>
+      <div class="goal-stat"><span>Subjects</span><b>{{ context.subjects|length }}</b></div>
+      <div class="goal-stat"><span>Average score</span><b>{{ context.avg_score }}%</b></div>
+      <div class="goal-stat"><span>Daily goal</span><b>{{ context.study_goal }} hrs / day</b></div>
+      <div class="goal-stat"><span>Weak topics</span><b>{{ context.weak_topics|length }}</b></div>
+      <div class="goal-stat"><span>Pending topics</span><b>{{ context.pending_topics|length }}</b></div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-heading">
+        <div>
+          <h2>Priority Focus</h2>
+          <p>Click to ask Depali directly</p>
+        </div>
+      </div>
+      {% if context.weak_topics %}
+      <div class="depali-priority-list">
+        {% for item in context.weak_topics[:4] %}
+        <button type="button" class="depali-priority-item depali-chip" data-prompt="Teach me {{ item }} step by step with a quick practice question">
+          <span>✦</span> {{ item }}
+        </button>
+        {% endfor %}
+      </div>
+      {% else %}
+      <p class="small-note">Take an AI Quiz or add marks so Depali can highlight your priority topics here.</p>
+      {% endif %}
+    </div>
+  </aside>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+(() => {
+  const form = document.getElementById("depaliPageForm");
+  const input = document.getElementById("depaliPageInput");
+  const box = document.getElementById("depaliPageMessages");
+  const sendBtn = document.getElementById("depaliPageSend");
+  const csrf = document.querySelector('meta[name="csrf-token"]')?.content || "";
+  if (!form || !input || !box) return;
+
+  box.scrollTop = box.scrollHeight;
+
+  function appendBubble(role, text, source, time) {
+    const div = document.createElement("div");
+    div.className = "depali-bubble " + role;
+    const meta = document.createElement("div");
+    meta.className = "depali-bubble-meta";
+    meta.innerHTML = `<b>${role === "user" ? "You" : "Depali AI Assistant"}</b><span>${source || ""} ${time ? "· " + time : ""}</span>`;
+    const body = document.createElement("div");
+    body.className = "depali-bubble-text";
+    body.textContent = text;
+    div.appendChild(meta);
+    div.appendChild(body);
+    if (role === "assistant") {
+      const actions = document.createElement("div");
+      actions.className = "depali-bubble-actions";
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "depali-save-note-btn";
+      btn.textContent = "📌 Save to Notes";
+      btn.dataset.content = text;
+      actions.appendChild(btn);
+      div.appendChild(actions);
+    }
+    box.appendChild(div);
+    box.scrollTop = box.scrollHeight;
+    return div;
+  }
+
+  async function sendMessage(text) {
+    const clean = (text || "").trim();
+    if (!clean) return;
+    appendBubble("user", clean, "Student", "");
+    input.value = "";
+    sendBtn.disabled = true;
+    const typing = appendBubble("assistant", "Depali is thinking...", "Depali AI", "");
+    try {
+      const res = await fetch("/assistant/chat", {
+        method: "POST",
+        headers: {"Content-Type": "application/json", "X-CSRF-Token": csrf},
+        body: JSON.stringify({message: clean}),
+      });
+      const data = await res.json();
+      typing.remove();
+      if (!res.ok) {
+        appendBubble("assistant", data.error || "Sorry, something went wrong.", "Depali AI", "");
+      } else {
+        appendBubble("assistant", data.reply, data.source, data.created_at);
+      }
+    } catch {
+      typing.remove();
+      appendBubble("assistant", "Network error. Please try again.", "Depali AI", "");
+    } finally {
+      sendBtn.disabled = false;
+      input.focus();
+    }
+  }
+
+  form.addEventListener("submit", (e) => {
+    e.preventDefault();
+    sendMessage(input.value);
+  });
+
+  document.querySelectorAll(".depali-chip").forEach((btn) => {
+    btn.addEventListener("click", () => sendMessage(btn.dataset.prompt || btn.textContent));
+  });
+
+  box.addEventListener("click", async (e) => {
+    const btn = e.target.closest(".depali-save-note-btn");
+    if (!btn) return;
+    btn.disabled = true;
+    btn.textContent = "Saving...";
+    try {
+      const res = await fetch("/assistant/save-note", {
+        method: "POST",
+        headers: {"Content-Type": "application/json", "X-CSRF-Token": csrf},
+        body: JSON.stringify({title: "Depali AI Note", content: btn.dataset.content || ""}),
+      });
+      btn.textContent = res.ok ? "✓ Saved to Notes" : "Failed";
+    } catch {
+      btn.textContent = "Failed";
+    }
+  });
+})();
+</script>
+{% endblock %}

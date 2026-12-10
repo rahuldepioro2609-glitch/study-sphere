@@ -21,6 +21,8 @@ class User(UserMixin, db.Model):
     daily_focus_goal_mins = db.Column(db.Integer, default=60, nullable=False)
     streak_count = db.Column(db.Integer, default=0, nullable=False)
     last_active_date = db.Column(db.Date, nullable=True)
+    avatar_data = db.Column(db.Text, nullable=True)
+    email_login_alerts = db.Column(db.Boolean, default=True, nullable=False)
     created_at = db.Column(db.DateTime(timezone=True), default=utcnow, nullable=False)
 
     subjects = db.relationship("Subject", back_populates="user", cascade="all, delete-orphan")
@@ -33,6 +35,7 @@ class User(UserMixin, db.Model):
     test_attempts = db.relationship("TestAttempt", back_populates="user", cascade="all, delete-orphan")
     syllabus_documents = db.relationship("SyllabusDocument", back_populates="user", cascade="all, delete-orphan")
     topic_masteries = db.relationship("TopicMastery", back_populates="user", cascade="all, delete-orphan")
+    assistant_messages = db.relationship("AssistantMessage", back_populates="user", cascade="all, delete-orphan")
 
     def set_password(self, password):
         self.password_hash = generate_password_hash(password)
@@ -199,3 +202,14 @@ class TopicMastery(db.Model):
     user = db.relationship("User", back_populates="topic_masteries")
     subject = db.relationship("Subject")
     topic = db.relationship("Topic")
+
+
+class AssistantMessage(db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey("user.id", ondelete="CASCADE"), nullable=False, index=True)
+    role = db.Column(db.String(20), nullable=False, default="user")
+    content = db.Column(db.Text, nullable=False)
+    source = db.Column(db.String(40), nullable=False, default="Depali AI")
+    created_at = db.Column(db.DateTime(timezone=True), default=utcnow, nullable=False)
+
+    user = db.relationship("User", back_populates="assistant_messages")
