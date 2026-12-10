@@ -742,7 +742,7 @@ class StudySphereFlowTests(unittest.TestCase):
 
         admin_page = admin_client.get("/admin/")
         self.assertEqual(admin_page.status_code, 200)
-        self.assertIn(b"StudySphere CEO Dashboard", admin_page.data)
+        self.assertIn(b"StudySphere Admin Dashboard", admin_page.data)
         self.assertIn(b"998877665544", admin_page.data)
 
         with self.app.app_context():

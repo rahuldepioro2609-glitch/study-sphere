@@ -4,18 +4,18 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="csrf-token" content="{{ csrf_token() }}">
-  <title>CEO Admin Login · StudySphere</title>
+  <title>Admin Login · StudySphere</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@500;600;700;800&display=swap" rel="stylesheet">
-  <link href="{{ url_for('static', filename='css/app.css', v='12') }}" rel="stylesheet">
+  <link href="{{ url_for('static', filename='css/app.css', v='13') }}" rel="stylesheet">
 </head>
 <body>
 <div class="auth-layout" style="background:radial-gradient(circle at 20% 20%,#e0e7ff 0,transparent 40%),linear-gradient(135deg,#0f172a 0%,#1e1b4b 55%,#312e81 100%);">
   <div class="auth-card" style="text-align:left;">
     <div style="text-align:center;">
       <div class="auth-emblem">🛡️</div>
-      <h1>StudySphere CEO Admin</h1>
-      <p>Sign in with your dedicated admin email &amp; password to manage UPI UTRs, revenue &amp; students.</p>
+      <h1>StudySphere Admin</h1>
+      <p>Sign in with your admin email &amp; password to manage UPI UTRs, revenue &amp; students.</p>
     </div>
 
     {% with messages = get_flashed_messages(with_categories=true) %}
@@ -38,7 +38,7 @@
         Admin Password
         <input type="password" name="password" placeholder="Enter admin password" required autocomplete="current-password">
       </label>
-      <button type="submit" class="btn-primary wide auth-submit-btn">Unlock CEO Dashboard →</button>
+      <button type="submit" class="btn-primary wide auth-submit-btn">Unlock Admin Dashboard →</button>
     </form>
 
     <div class="auth-switch" style="text-align:center;">

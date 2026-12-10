@@ -86,7 +86,7 @@ def login():
         ):
             session["ceo_admin_authenticated"] = True
             session["ceo_admin_email"] = admin_email
-            flash("Welcome back, CEO! Admin dashboard unlocked.", "success")
+            flash("Welcome back, Admin! Admin dashboard unlocked.", "success")
             return redirect(url_for("admin.index"))
 
         user = User.query.filter_by(email=email).first()

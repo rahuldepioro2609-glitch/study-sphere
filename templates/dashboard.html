@@ -1,10 +1,10 @@
 {% extends "base.html" %}
 {% block title %}Dashboard{% endblock %}{% block breadcrumb %}Dashboard{% endblock %}
 {% block content %}
-<section class="welcome-banner">
+<section class="welcome-banner welcome-banner-pro">
   <div>
     <div class="welcome-eyebrow">{{ current_user.course }} · {{ current_user.semester }}</div>
-    <h1>Welcome back, {{ current_user.name.split()[0] }}!</h1>
+    <h1>Welcome back, {{ current_user.name.split()[0] }}! 👋</h1>
     <p>Keep going! Your hard work today builds a better tomorrow.</p>
     <div class="welcome-streak-pill">🔥 {{ current_user.streak_count }} day study streak</div>
   </div>
@@ -50,40 +50,52 @@
   {% endif %}
 </section>
 
-<div class="kpi-grid kpi-grid-modern">
-  <article class="kpi-card kpi-featured">
-    <div class="kpi-top-row">
-      <span>Overall Performance</span>
-      <span class="kpi-pill-light">{{ data.mark_count }} exam(s)</span>
+<div class="kpi-grid kpi-grid-modern kpi-grid-soft">
+  <article class="kpi-card kpi-soft-card">
+    <div class="kpi-soft-head">
+      <div class="kpi-icon-badge purple">🏆</div>
+      <div>
+        <span>Overall Performance</span>
+        <strong>{{ data.average }}<i>%</i></strong>
+      </div>
     </div>
-    <strong>{{ data.average }}<i>%</i></strong>
-    <div class="kpi-featured-foot">
-      <a href="{{ url_for('marks.index') }}">Analyze Marks →</a>
-    </div>
+    <small><a class="small-link" href="{{ url_for('marks.index') }}">{{ data.mark_count }} exam(s) recorded →</a></small>
   </article>
 
-  <article class="kpi-card kpi-tint-green">
-    <div class="kpi-icon-badge green">
-      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+  <article class="kpi-card kpi-soft-card">
+    <div class="kpi-soft-head">
+      <div class="kpi-icon-badge green">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+      </div>
+      <div>
+        <span>Completed Topics</span>
+        <strong>{{ data.completed }} <i>/ {{ data.total_topics }}</i></strong>
+      </div>
     </div>
-    <span>Completed Topics</span>
-    <strong>{{ data.completed }} <i>/ {{ data.total_topics }}</i></strong>
     <small>{{ data.pending }} pending across {{ data.subjects }} subject(s)</small>
   </article>
 
-  <article class="kpi-card kpi-tint-amber">
-    <div class="kpi-icon-badge amber">🔥</div>
-    <span>Study Streak</span>
-    <strong>{{ current_user.streak_count }} <i>Days</i></strong>
+  <article class="kpi-card kpi-soft-card">
+    <div class="kpi-soft-head">
+      <div class="kpi-icon-badge amber">🔥</div>
+      <div>
+        <span>Study Streak</span>
+        <strong>{{ current_user.streak_count }} <i>Days</i></strong>
+      </div>
+    </div>
     <small>Daily focus goal: {{ current_user.daily_focus_goal_mins }} min</small>
   </article>
 
-  <article class="kpi-card kpi-tint-blue">
-    <div class="kpi-icon-badge blue">
-      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+  <article class="kpi-card kpi-soft-card">
+    <div class="kpi-soft-head">
+      <div class="kpi-icon-badge blue">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+      </div>
+      <div>
+        <span>Focus Hours</span>
+        <strong>{{ data.total_focus_hours }}<i>h</i></strong>
+      </div>
     </div>
-    <span>Focus Hours</span>
-    <strong>{{ data.total_focus_hours }}<i>h</i></strong>
     <small>{{ data.focus_today }}h focused today</small>
   </article>
 </div>
@@ -91,10 +103,66 @@
 <div class="dashboard-saas-grid">
   <article class="panel dash-perf-panel">
     <div class="panel-heading">
-      <div><h2>Weekly Productivity</h2><p>Focused study hours over the last 7 days</p></div>
+      <div><h2>Your Performance &amp; Study Hours</h2><p>Focused study hours over the last 7 days</p></div>
       <span class="pill pale-green">{{ data.focus_today }}h today</span>
     </div>
     <div class="chart-wrap"><canvas id="productivityChart"></canvas></div>
+  </article>
+
+  <article class="panel dash-pro-panel">
+    {% if global_sub and global_sub.is_premium %}
+    <div class="dash-pro-head">
+      <span class="sub-pro-pill">👑 {{ global_sub.plan_name }}</span>
+      <h2>Your Pro Workspace is Active</h2>
+      <p>Unlimited subjects, AI quizzes, 4 AI Mentors, and PDF reports unlocked.</p>
+    </div>
+    <div class="dash-pro-active-meta">
+      <div><span>Status</span><b>{{ global_sub.status }}</b></div>
+      <div><span>Days left</span><b>{{ global_sub.days_remaining }} days</b></div>
+    </div>
+    <a class="btn-banner wide" style="justify-content:center;" href="{{ url_for('subscription.index') }}">Manage Membership →</a>
+    {% else %}
+    <div class="dash-pro-head">
+      <span class="sub-pro-pill">👑 Go Premium with StudySphere</span>
+      <h2>Unlock Unlimited AI Learning</h2>
+      <p>Accelerate your exam prep with unlimited AI tools &amp; analytics.</p>
+    </div>
+    <div class="dash-pro-mini-plans">
+      <div class="dash-mini-plan">
+        <small>Monthly</small>
+        <strong>₹120<span>/mo</span></strong>
+        <a class="btn-outline wide" href="{{ url_for('subscription.index') }}">Subscribe Monthly</a>
+      </div>
+      <div class="dash-mini-plan featured">
+        <span class="mini-save-pill">Save 58%</span>
+        <small>Yearly</small>
+        <strong>₹600<span>/yr</span></strong>
+        <a class="btn-primary wide" href="{{ url_for('subscription.index') }}">Subscribe Yearly</a>
+      </div>
+    </div>
+    <div class="dash-pro-trust">
+      <span>🔒 UPI Verified</span>
+      <span>⚡ Fast Activation</span>
+      <span>💬 Support</span>
+    </div>
+    {% endif %}
+  </article>
+
+  <article class="panel dash-focus-mini">
+    <div class="dash-focus-head">
+      <div>
+        <h2>🎯 Focus Mode</h2>
+        <p>Stay focused. Grow your forest.</p>
+      </div>
+      <span class="dash-focus-pill">Pomodoro</span>
+    </div>
+    <div class="dash-focus-body">
+      <div>
+        <div class="dash-focus-time">25:00</div>
+        <a class="btn-primary" href="{{ url_for('focus.index') }}">▶ Start Focus</a>
+      </div>
+      <div class="dash-focus-orb" aria-hidden="true">🌱</div>
+    </div>
   </article>
 
   <article class="panel dash-schedule-panel">
@@ -121,38 +189,26 @@
     {% endif %}
   </article>
 
-  <article class="panel dash-pro-panel">
-    {% if global_sub and global_sub.is_premium %}
-    <div class="dash-pro-head">
-      <span class="sub-pro-pill">👑 {{ global_sub.plan_name }}</span>
-      <h2>Your Pro Workspace is Active</h2>
-      <p>Enjoy unlimited subjects, AI quizzes, Depali AI mentoring, and PDF reports.</p>
+  <article class="panel dash-depali-panel">
+    <div class="panel-heading">
+      <div><h2>✦ {{ active_assistant.title }}</h2><p>{{ active_assistant.role }}</p></div>
+      <a class="small-link" href="{{ url_for('assistant.index') }}">Ask {{ active_assistant.name }} →</a>
     </div>
-    <div class="dash-pro-active-meta">
-      <div><span>Status</span><b>{{ global_sub.status }}</b></div>
-      <div><span>Days left</span><b>{{ global_sub.days_remaining }} days</b></div>
+    <div class="dash-mentor-row">
+      <span class="dash-mentor-avatar" style="--mentor-accent:{{ active_assistant.accent }}">
+        <img src="{{ active_assistant.avatar }}" alt="{{ active_assistant.name }}" onerror="this.style.display='none';this.nextElementSibling.style.display='grid';">
+        <span class="mentor-avatar-fallback" style="display:none;background:{{ active_assistant.accent }}">{{ active_assistant.name[:1] }}</span>
+      </span>
+      {% if data.weak_names %}
+        <p class="dash-depali-quote">Your priority weak topics are <b>{{ data.weak_names|join(', ') }}</b>. Want a focused revision plan or quick practice quiz?</p>
+      {% else %}
+        <p class="dash-depali-quote">Hi {{ current_user.name.split()[0] }}! Import your syllabus or take a topic quiz so I can pinpoint weak areas and build your custom plan.</p>
+      {% endif %}
     </div>
-    <a class="btn-banner wide" style="justify-content:center;" href="{{ url_for('subscription.index') }}">Manage Membership →</a>
-    {% else %}
-    <div class="dash-pro-head">
-      <span class="sub-pro-pill">👑 Go Premium with StudySphere</span>
-      <h2>Unlock Unlimited AI Learning</h2>
-      <p>Upgrade for unlimited subjects, AI quizzes, and deep analytics.</p>
+    <div class="dash-quick-actions">
+      <a class="btn-primary" href="{{ url_for('planner.index') }}">Generate Plan ✦</a>
+      <a class="btn-outline" href="{{ url_for('ai_test.index') }}">Start AI Quiz</a>
     </div>
-    <div class="dash-pro-mini-plans">
-      <div class="dash-mini-plan">
-        <small>Monthly</small>
-        <strong>₹120<span>/mo</span></strong>
-        <a class="btn-outline wide" href="{{ url_for('subscription.index') }}">Subscribe Monthly</a>
-      </div>
-      <div class="dash-mini-plan featured">
-        <span class="mini-save-pill">Save 58%</span>
-        <small>Yearly</small>
-        <strong>₹600<span>/yr</span></strong>
-        <a class="btn-primary wide" href="{{ url_for('subscription.index') }}">Subscribe Yearly</a>
-      </div>
-    </div>
-    {% endif %}
   </article>
 
   <article class="panel dash-tasks-panel">
@@ -201,22 +257,16 @@
       </div>
     {% endif %}
   </article>
+</div>
 
-  <article class="panel dash-depali-panel">
-    <div class="panel-heading">
-      <div><h2>✦ {{ active_assistant.title }}</h2><p>{{ active_assistant.role }}</p></div>
-      <a class="small-link" href="{{ url_for('assistant.index') }}">Ask {{ active_assistant.name }} →</a>
-    </div>
-    {% if data.weak_names %}
-      <p class="dash-depali-quote">Your priority weak topics are <b>{{ data.weak_names|join(', ') }}</b>. Would you like a focused revision plan or quick practice quiz?</p>
-    {% else %}
-      <p class="dash-depali-quote">Hi {{ current_user.name.split()[0] }}! Import your syllabus or take a topic quiz so I can pinpoint your weak areas and build your custom plan.</p>
-    {% endif %}
-    <div class="dash-quick-actions">
-      <a class="btn-primary" href="{{ url_for('planner.index') }}">Generate Plan ✦</a>
-      <a class="btn-outline" href="{{ url_for('ai_test.index') }}">Start AI Quiz</a>
-    </div>
-  </article>
+<div class="dash-feature-strip">
+  <div class="dash-strip-items">
+    <span>🧠 Smart Learning</span>
+    <span>⚡ AI Powered</span>
+    <span>📊 Track Progress</span>
+    <span>🏆 Achieve Goals</span>
+  </div>
+  <div class="dash-strip-tagline">Study Smarter, Not Harder ❤️</div>
 </div>
 {% endblock %}
 {% block scripts %}<script>

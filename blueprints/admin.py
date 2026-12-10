@@ -34,7 +34,7 @@ def _is_ceo_admin_logged_in():
 
 def _require_ceo_admin_post():
     if not _is_ceo_admin_logged_in():
-        abort(403, description="CEO Admin login required.")
+        abort(403, description="Admin login required.")
 
 
 @bp.route("/login", methods=["GET", "POST"])
@@ -58,7 +58,7 @@ def login():
         if email_ok and password_ok:
             session["ceo_admin_authenticated"] = True
             session["ceo_admin_email"] = expected_email
-            flash("Welcome back, CEO! Admin dashboard unlocked.", "success")
+            flash("Welcome back, Admin! Admin dashboard unlocked.", "success")
             return redirect(url_for("admin.index"))
 
         flash("Invalid admin email or password.", "error")
@@ -71,7 +71,7 @@ def login():
 def logout():
     session.pop("ceo_admin_authenticated", None)
     session.pop("ceo_admin_email", None)
-    flash("Signed out of CEO Admin panel.", "success")
+    flash("Signed out of Admin panel.", "success")
     return redirect(url_for("admin.login"))
 
 
