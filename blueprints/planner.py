@@ -7,9 +7,9 @@ from common import (
     commit_changes, owned_plan, owned_subject, owned_topic, parse_date, parse_float,
     parse_time, require_csrf,
 )
-from extensions import cache
-from extensions import db
-from models import Mark, StudyPlan, Subject, Topic
+from extensions import cache, db
+from models import Mark, StudyPlan, Subject, Topic, TopicMastery
+from services.ai_engine import generate_ai_study_plan_items
 
 bp = Blueprint("planner", __name__, url_prefix="/planner")
 PLAN_TYPES = {"Daily", "Weekly", "Monthly", "Yearly"}
@@ -20,12 +20,17 @@ PLAN_STATUSES = {"Pending", "Completed", "Rescheduled"}
 @cache.memoize(timeout=300)
 def plan_summary(user_id):
     results = Mark.query.filter_by(user_id=user_id).all()
+    weak_masteries = TopicMastery.query.filter_by(user_id=user_id, status="Weak").all()
     pending = Topic.query.filter(Topic.user_id == user_id, Topic.status != "Completed").count()
-    weak_subjects = {
-        mark.subject.name for mark in results if mark.percentage <= 40
-    }
+    if weak_masteries:
+        names = ", ".join(sorted({m.topic_name for m in weak_masteries[:3]}))
+        return (
+            f"AI Weak-Topic Priority: focus on {names}. "
+            f"You have {pending} remaining syllabus topic(s) ready to schedule."
+        )
     if not results:
-        return f"You have {pending} syllabus topics ready to plan. Add marks for more tailored recommendations."
+        return f"You have {pending} syllabus topics ready to plan. Add marks or take an AI quiz for tailored recommendations."
+    weak_subjects = {mark.subject.name for mark in results if mark.percentage <= 40}
     average = sum(mark.percentage for mark in results) / len(results)
     if weak_subjects:
         return (
@@ -45,7 +50,7 @@ def index():
     if period == "Daily":
         start, end = today, today
     elif period == "Weekly":
-        start, end = today - timedelta(days=today.weekday()), today + timedelta(days=6-today.weekday())
+        start, end = today - timedelta(days=today.weekday()), today + timedelta(days=6 - today.weekday())
     elif period == "Monthly":
         start, end = today.replace(day=1), (today.replace(day=28) + timedelta(days=4)).replace(day=1) - timedelta(days=1)
     else:
@@ -172,26 +177,56 @@ def generate():
     if not topics:
         flash("Add pending syllabus topics before generating a plan.", "error")
         return redirect(url_for("planner.index"))
-    marks = Mark.query.filter_by(user_id=current_user.id).order_by(Mark.exam_date.desc()).all()
-    scores = {}
+
+    try:
+        available_hours = parse_float(
+            request.form.get("available_hours") or current_user.daily_study_goal_hours,
+            "Available study hours",
+            0.5,
+            16,
+        )
+        exam_date = parse_date(request.form.get("exam_date"), "Exam date", optional=True)
+    except ValueError as exc:
+        flash(str(exc), "error")
+        return redirect(url_for("planner.index"))
+
+    period = request.form.get("period", "Weekly").title()
+    if period not in {"Daily", "Weekly", "Monthly"}:
+        period = "Weekly"
+
+    marks = Mark.query.filter_by(user_id=current_user.id).order_by(Mark.exam_date.desc(), Mark.created_at.desc()).all()
+    masteries = TopicMastery.query.filter_by(user_id=current_user.id).all()
+
+    subject_scores = {}
+    topic_scores = {}
     for mark in marks:
-        scores.setdefault(mark.subject_id, mark.percentage)
-    topics.sort(key=lambda t: (
-        scores.get(t.subject_id, 50),
-        t.deadline or date.max,
-        t.revision_count,
-    ))
-    today = date.today()
-    for index, topic in enumerate(topics[:14]):
-        scheduled = today + timedelta(days=index // 2)
-        score = scores.get(topic.subject_id, 50)
-        priority = "High" if score <= 40 or (topic.deadline and topic.deadline <= today + timedelta(days=7)) else "Medium"
+        subject_scores.setdefault(mark.subject_id, mark.percentage)
+        topic_scores.setdefault((mark.subject_id, mark.topic_name.strip().lower()), mark.percentage)
+    for m in masteries:
+        if m.subject_id:
+            topic_scores[(m.subject_id, m.topic_name.strip().lower())] = m.accuracy
+
+    items = generate_ai_study_plan_items(
+        topics=topics,
+        topic_scores=topic_scores,
+        subject_scores=subject_scores,
+        available_hours=available_hours,
+        exam_date=exam_date,
+        period=period,
+    )
+    for item in items:
+        topic = item["topic"]
         db.session.add(StudyPlan(
-            user_id=current_user.id, subject_id=topic.subject_id, topic_id=topic.id,
-            title=f"Review: {topic.title}", plan_type="Weekly", scheduled_date=scheduled,
-            start_time=time(17 + (index % 2), 0), duration_hours=min(2.0, max(0.5, current_user.daily_study_goal_hours / 2)),
-            priority=priority,
+            user_id=current_user.id,
+            subject_id=topic.subject_id,
+            topic_id=topic.id,
+            title=f"Review: {topic.title}",
+            plan_type=item["plan_type"],
+            scheduled_date=item["scheduled_date"],
+            start_time=time(min(22, item["hour"]), 0),
+            duration_hours=item["duration_hours"],
+            priority=item["priority"],
         ))
     commit_changes()
-    flash(f"Generated {min(len(topics), 14)} sessions using weak scores and topic deadlines.", "success")
-    return redirect(url_for("planner.index", period="Weekly"))
+    flash(f"Generated {len(items)} {period.lower()} study sessions prioritized by weak topics and deadlines.", "success")
+    return redirect(url_for("planner.index", period=period))

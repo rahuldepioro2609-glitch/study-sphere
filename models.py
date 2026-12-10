@@ -31,6 +31,8 @@ class User(UserMixin, db.Model):
     sticky_notes = db.relationship("StickyNote", back_populates="user", cascade="all, delete-orphan")
     focus_sessions = db.relationship("FocusSession", back_populates="user", cascade="all, delete-orphan")
     test_attempts = db.relationship("TestAttempt", back_populates="user", cascade="all, delete-orphan")
+    syllabus_documents = db.relationship("SyllabusDocument", back_populates="user", cascade="all, delete-orphan")
+    topic_masteries = db.relationship("TopicMastery", back_populates="user", cascade="all, delete-orphan")
 
     def set_password(self, password):
         self.password_hash = generate_password_hash(password)
@@ -51,12 +53,14 @@ class Subject(db.Model):
     marks = db.relationship("Mark", back_populates="subject", cascade="all, delete-orphan")
     study_plans = db.relationship("StudyPlan", back_populates="subject")
     focus_sessions = db.relationship("FocusSession", back_populates="subject")
+    syllabus_documents = db.relationship("SyllabusDocument", back_populates="subject", cascade="all, delete-orphan")
 
 
 class Topic(db.Model):
     id = db.Column(db.Integer, primary_key=True)
     user_id = db.Column(db.Integer, db.ForeignKey("user.id", ondelete="CASCADE"), nullable=False, index=True)
     subject_id = db.Column(db.Integer, db.ForeignKey("subject.id", ondelete="CASCADE"), nullable=False)
+    unit_name = db.Column(db.String(120), nullable=False, default="Unit 1")
     chapter_name = db.Column(db.String(120), nullable=False)
     title = db.Column(db.String(160), nullable=False)
     status = db.Column(db.String(20), nullable=False, default="Pending")
@@ -66,6 +70,18 @@ class Topic(db.Model):
     user = db.relationship("User", back_populates="topics")
     subject = db.relationship("Subject", back_populates="topics")
     study_plans = db.relationship("StudyPlan", back_populates="topic")
+
+
+class SyllabusDocument(db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey("user.id", ondelete="CASCADE"), nullable=False, index=True)
+    subject_id = db.Column(db.Integer, db.ForeignKey("subject.id", ondelete="CASCADE"), nullable=False)
+    raw_text = db.Column(db.Text, nullable=False)
+    parsed_units_json = db.Column(db.Text, nullable=False, default="[]")
+    source = db.Column(db.String(40), nullable=False, default="Auto Parser")
+    created_at = db.Column(db.DateTime(timezone=True), default=utcnow, nullable=False)
+    user = db.relationship("User", back_populates="syllabus_documents")
+    subject = db.relationship("Subject", back_populates="syllabus_documents")
 
 
 class Mark(db.Model):
@@ -138,7 +154,13 @@ class TestAttempt(db.Model):
     id = db.Column(db.Integer, primary_key=True)
     user_id = db.Column(db.Integer, db.ForeignKey("user.id", ondelete="CASCADE"), nullable=False, index=True)
     subject_id = db.Column(db.Integer, db.ForeignKey("subject.id", ondelete="SET NULL"), nullable=True)
+    topic_id = db.Column(db.Integer, db.ForeignKey("topic.id", ondelete="SET NULL"), nullable=True)
     subject_name = db.Column(db.String(120), nullable=False)
+    topic_name = db.Column(db.String(160), nullable=False, default="")
+    difficulty = db.Column(db.String(20), nullable=False, default="Medium")
+    question_type = db.Column(db.String(30), nullable=False, default="Mixed")
+    time_limit_minutes = db.Column(db.Integer, nullable=False, default=10)
+    time_spent_seconds = db.Column(db.Integer, nullable=False, default=0)
     source = db.Column(db.String(40), nullable=False, default="Demo Question Bank")
     total_questions = db.Column(db.Integer, nullable=False, default=10)
     correct_count = db.Column(db.Integer, nullable=False, default=0)
@@ -148,7 +170,32 @@ class TestAttempt(db.Model):
     answers_json = db.Column(db.Text, nullable=False)
     topic_breakdown_json = db.Column(db.Text, nullable=False)
     weak_topics_json = db.Column(db.Text, nullable=False)
+    ai_feedback = db.Column(db.Text, nullable=False, default="")
     created_at = db.Column(db.DateTime(timezone=True), default=utcnow, nullable=False)
 
     user = db.relationship("User", back_populates="test_attempts")
     subject = db.relationship("Subject")
+    topic = db.relationship("Topic")
+
+
+class TopicMastery(db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey("user.id", ondelete="CASCADE"), nullable=False, index=True)
+    subject_id = db.Column(db.Integer, db.ForeignKey("subject.id", ondelete="SET NULL"), nullable=True)
+    topic_id = db.Column(db.Integer, db.ForeignKey("topic.id", ondelete="SET NULL"), nullable=True)
+    subject_name = db.Column(db.String(120), nullable=False)
+    topic_name = db.Column(db.String(160), nullable=False)
+    attempts_count = db.Column(db.Integer, nullable=False, default=0)
+    total_questions = db.Column(db.Integer, nullable=False, default=0)
+    total_correct = db.Column(db.Integer, nullable=False, default=0)
+    last_score = db.Column(db.Float, nullable=False, default=0.0)
+    previous_score = db.Column(db.Float, nullable=True)
+    best_score = db.Column(db.Float, nullable=False, default=0.0)
+    accuracy = db.Column(db.Float, nullable=False, default=0.0)
+    status = db.Column(db.String(20), nullable=False, default="Weak")
+    recommended_difficulty = db.Column(db.String(20), nullable=False, default="Easy")
+    last_attempted_at = db.Column(db.DateTime(timezone=True), default=utcnow, nullable=False)
+
+    user = db.relationship("User", back_populates="topic_masteries")
+    subject = db.relationship("Subject")
+    topic = db.relationship("Topic")

@@ -6,7 +6,7 @@ from app import create_app
 from blueprints.dashboard import dashboard_data
 from blueprints.marks import category_for
 from extensions import db
-from models import Mark, StudyPlan, Subject, StickyNote, Task, TestAttempt, Topic, User
+from models import Mark, StudyPlan, Subject, StickyNote, SyllabusDocument, Task, TestAttempt, Topic, TopicMastery, User
 
 
 class StudySphereFlowTests(unittest.TestCase):
@@ -235,45 +235,83 @@ class StudySphereFlowTests(unittest.TestCase):
         with self.app.app_context():
             subject_id = Subject.query.filter_by(name="DBMS").first().id
 
-        gen_resp = self._post("/tests/generate", {"subject_id": str(subject_id)})
+        # Smart Syllabus Tracker import
+        import_resp = self._post("/syllabus/import", {
+            "subject_id": str(subject_id),
+            "title": "DBMS Complete Syllabus",
+            "syllabus_text": (
+                "Unit 1: Database Fundamentals\n"
+                "Chapter 1: ER Model\n"
+                "- Entities and Attributes\n"
+                "- Relational Schema\n"
+                "Unit 2: Normalization & SQL\n"
+                "- 1NF, 2NF, 3NF & BCNF\n"
+                "- SQL Joins & Subqueries\n"
+            ),
+        })
+        self.assertEqual(import_resp.status_code, 302)
+
+        with self.app.app_context():
+            self.assertEqual(SyllabusDocument.query.filter_by(subject_id=subject_id).count(), 1)
+            imported_topic = Topic.query.filter_by(subject_id=subject_id, title="SQL Joins & Subqueries").first()
+            self.assertIsNotNone(imported_topic)
+            self.assertEqual(imported_topic.unit_name, "Unit 2: Normalization & SQL")
+            imported_topic_id = imported_topic.id
+
+        # Clicking a topic from the syllabus auto-generates a topic quiz
+        topic_quiz_resp = self.client.get(f"/tests/topic/{imported_topic_id}", follow_redirects=False)
+        self.assertEqual(topic_quiz_resp.status_code, 302)
+
+        gen_resp = self._post("/tests/generate", {
+            "subject_id": str(subject_id),
+            "topic_id": str(imported_topic_id),
+            "question_count": "10",
+            "difficulty": "Medium",
+            "question_type": "Mixed",
+            "time_limit_minutes": "15",
+        })
         self.assertEqual(gen_resp.status_code, 302)
 
         with self.app.app_context():
-            attempt = TestAttempt.query.first()
+            attempt = TestAttempt.query.order_by(TestAttempt.id.desc()).first()
             self.assertIsNotNone(attempt)
             self.assertEqual(attempt.total_questions, 10)
             self.assertEqual(attempt.category, "In Progress")
+            self.assertEqual(attempt.topic_id, imported_topic_id)
             questions = json.loads(attempt.questions_json)
             self.assertEqual(len(questions), 10)
-            for q in questions:
-                self.assertEqual(len(q["options"]), 4)
             attempt_id = attempt.id
 
         self.assertEqual(self.client.get(f"/tests/{attempt_id}").status_code, 200)
 
-        answers_payload = {}
+        answers_payload = {"time_spent_seconds": "145"}
         for idx, q in enumerate(questions):
-            c_idx = int(q["correct_index"])
-            answers_payload[f"q_{q['id']}"] = str(c_idx if idx < 3 else (c_idx + 1) % 4)
+            if str(q.get("type", "")).lower() == "conceptual" or q.get("correct_index") is None:
+                answers_payload[f"q_{q['id']}"] = "Normalization reduces redundancy and SQL joins combine related tables."
+            else:
+                c_idx = int(q["correct_index"])
+                answers_payload[f"q_{q['id']}"] = str(c_idx if idx < 3 else (c_idx + 1) % 4)
 
         sub_resp = self._post(f"/tests/{attempt_id}/submit", answers_payload)
         self.assertEqual(sub_resp.status_code, 302)
 
         with self.app.app_context():
             evaluated = db.session.get(TestAttempt, attempt_id)
-            self.assertEqual(evaluated.correct_count, 3)
-            self.assertEqual(evaluated.percentage, 30.0)
-            self.assertEqual(evaluated.category, "Weak")
-            weak_topics = json.loads(evaluated.weak_topics_json)
-            self.assertTrue(len(weak_topics) >= 1)
+            self.assertEqual(evaluated.time_spent_seconds, 145)
+            self.assertIn(evaluated.category, ("Weak", "Average", "Strong"))
             self.assertTrue(Mark.query.filter_by(subject_id=subject_id).count() >= 1)
-            self.assertTrue(Topic.query.filter_by(subject_id=subject_id).count() >= 1)
+            self.assertTrue(TopicMastery.query.filter_by(subject_id=subject_id).count() >= 1)
 
         result_page = self.client.get(f"/tests/{attempt_id}")
         self.assertEqual(result_page.status_code, 200)
         self.assertIn(b"Explanation:", result_page.data)
 
-        self.assertEqual(self._post("/planner/generate", {}).status_code, 302)
+        # AI Smart Study Planner with available hours, exam date, and period
+        self.assertEqual(self._post("/planner/generate", {
+            "available_hours": "3.5",
+            "exam_date": (date.today() + timedelta(days=14)).isoformat(),
+            "period": "Weekly",
+        }).status_code, 302)
         with self.app.app_context():
             self.assertTrue(StudyPlan.query.filter_by(subject_id=subject_id).count() >= 1)
 

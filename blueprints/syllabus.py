@@ -1,4 +1,5 @@
 from datetime import datetime, timezone
+import json
 import re
 
 from flask import Blueprint, flash, redirect, render_template, request, url_for
@@ -8,7 +9,8 @@ from common import (
     commit_changes, owned_subject, owned_topic, parse_date, parse_float, require_csrf,
 )
 from extensions import db
-from models import Subject, Topic
+from models import Subject, SyllabusDocument, Topic
+from services.ai_engine import parse_syllabus_text
 
 bp = Blueprint("syllabus", __name__, url_prefix="/syllabus")
 STATUSES = {"Pending", "In Progress", "Completed"}
@@ -24,7 +26,7 @@ def index():
         topics_query = topics_query.filter_by(status=status)
     elif status != "All":
         status = "All"
-    topics = topics_query.order_by(Topic.deadline.asc(), Topic.title.asc()).all()
+    topics = topics_query.order_by(Topic.unit_name.asc(), Topic.chapter_name.asc(), Topic.deadline.asc(), Topic.title.asc()).all()
     total = Topic.query.filter_by(user_id=current_user.id).count()
     complete = Topic.query.filter_by(user_id=current_user.id, status="Completed").count()
     return render_template(
@@ -89,6 +91,59 @@ def delete_subject(subject_id):
     return redirect(url_for("syllabus.index"))
 
 
+@bp.post("/import")
+@login_required
+def import_syllabus():
+    require_csrf()
+    try:
+        subject = owned_subject(request.form.get("subject_id", type=int))
+        raw_text = request.form.get("syllabus_text", "").strip()
+        uploaded = request.files.get("syllabus_file")
+        if uploaded and uploaded.filename:
+            file_text = uploaded.read().decode("utf-8", errors="ignore").strip()
+            if file_text:
+                raw_text = f"{raw_text}\n{file_text}".strip() if raw_text else file_text
+        if not raw_text:
+            raise ValueError("Paste your syllabus text or upload a text/markdown file.")
+
+        units, source = parse_syllabus_text(subject.name, raw_text)
+        existing_titles = {
+            t.title.strip().lower()
+            for t in Topic.query.filter_by(user_id=current_user.id, subject_id=subject.id).all()
+        }
+        added_count = 0
+        for block in units:
+            unit_name = block["unit"][:120]
+            chapter_name = block["chapter"][:120]
+            for topic_title in block["topics"]:
+                clean_title = topic_title.strip()[:160]
+                if clean_title and clean_title.lower() not in existing_titles:
+                    db.session.add(Topic(
+                        user_id=current_user.id,
+                        subject_id=subject.id,
+                        unit_name=unit_name,
+                        chapter_name=chapter_name,
+                        title=clean_title,
+                        status="Pending",
+                    ))
+                    existing_titles.add(clean_title.lower())
+                    added_count += 1
+
+        db.session.add(SyllabusDocument(
+            user_id=current_user.id,
+            subject_id=subject.id,
+            raw_text=raw_text[:20000],
+            parsed_units_json=json.dumps(units),
+            source=source,
+        ))
+        commit_changes()
+        flash(f"Syllabus imported via {source}: {added_count} new topic(s) added across {len(units)} unit(s).", "success")
+    except ValueError as exc:
+        db.session.rollback()
+        flash(str(exc), "error")
+    return redirect(url_for("syllabus.index"))
+
+
 @bp.post("/topics/add")
 @login_required
 def add_topic():
@@ -97,13 +152,14 @@ def add_topic():
         subject = owned_subject(request.form.get("subject_id", type=int))
         title = request.form.get("title", "").strip()
         chapter = request.form.get("chapter_name", "").strip()
+        unit = (request.form.get("unit_name") or "Unit 1").strip()[:120]
         status = request.form.get("status", "Pending")
         if not title or len(title) > 160 or not chapter or len(chapter) > 120:
             raise ValueError("Chapter and topic names are required.")
         if status not in STATUSES:
             raise ValueError("Choose a valid topic status.")
         db.session.add(Topic(
-            user_id=current_user.id, subject_id=subject.id, title=title,
+            user_id=current_user.id, subject_id=subject.id, unit_name=unit, title=title,
             chapter_name=chapter, status=status,
             deadline=parse_date(request.form.get("deadline"), "Deadline", optional=True),
         ))
@@ -124,13 +180,16 @@ def edit_topic(topic_id):
         subject = owned_subject(request.form.get("subject_id", type=int))
         title = request.form.get("title", "").strip()
         chapter = request.form.get("chapter_name", "").strip()
+        unit = (request.form.get("unit_name") or topic.unit_name or "Unit 1").strip()[:120]
         status = request.form.get("status", "")
         if (
             not title or len(title) > 160 or not chapter or len(chapter) > 120
             or status not in STATUSES
         ):
             raise ValueError("Enter topic and chapter names and choose a valid status.")
-        topic.subject_id, topic.title, topic.chapter_name, topic.status = subject.id, title, chapter, status
+        topic.subject_id, topic.unit_name, topic.title, topic.chapter_name, topic.status = (
+            subject.id, unit, title, chapter, status
+        )
         topic.deadline = parse_date(request.form.get("deadline"), "Deadline", optional=True)
         if status == "Completed":
             topic.revision_count += 1

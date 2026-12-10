@@ -4,7 +4,7 @@ from pathlib import Path
 
 from flask import Flask, abort, redirect, render_template, request, url_for
 from flask_login import current_user
-from sqlalchemy import event
+from sqlalchemy import event, inspect, text
 from sqlalchemy.engine import Engine
 
 from config import Config
@@ -19,6 +19,32 @@ def enable_sqlite_foreign_keys(dbapi_connection, _connection_record):
         cursor = dbapi_connection.cursor()
         cursor.execute("PRAGMA foreign_keys=ON")
         cursor.close()
+
+
+def _ensure_schema_columns():
+    inspector = inspect(db.engine)
+    migrations = {
+        "topic": [
+            ("unit_name", "VARCHAR(120) NOT NULL DEFAULT 'Unit 1'"),
+        ],
+        "test_attempt": [
+            ("topic_id", "INTEGER"),
+            ("topic_name", "VARCHAR(160) NOT NULL DEFAULT ''"),
+            ("difficulty", "VARCHAR(20) NOT NULL DEFAULT 'Medium'"),
+            ("question_type", "VARCHAR(30) NOT NULL DEFAULT 'Mixed'"),
+            ("time_limit_minutes", "INTEGER NOT NULL DEFAULT 10"),
+            ("time_spent_seconds", "INTEGER NOT NULL DEFAULT 0"),
+            ("ai_feedback", "TEXT NOT NULL DEFAULT ''"),
+        ],
+    }
+    with db.engine.begin() as conn:
+        for table, cols in migrations.items():
+            if not inspector.has_table(table):
+                continue
+            existing = {c["name"] for c in inspector.get_columns(table)}
+            for col_name, col_def in cols:
+                if col_name not in existing:
+                    conn.execute(text(f"ALTER TABLE {table} ADD COLUMN {col_name} {col_def}"))
 
 
 def create_app(test_config=None):
@@ -72,6 +98,7 @@ def create_app(test_config=None):
 
     with app.app_context():
         db.create_all()
+        _ensure_schema_columns()
     return app
 
 

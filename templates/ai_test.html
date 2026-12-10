@@ -6,28 +6,36 @@
 {% if mode == 'take' %}
 <div class="page-heading">
   <div>
-    <div class="eyebrow">SUBJECT-WISE ASSESSMENT · {{ attempt.source|upper }}</div>
-    <h1>{{ attempt.subject_name }} Practice Test</h1>
-    <p>10 topic-tagged questions · 4 options each · Instant evaluation &amp; explanations on submit.</p>
+    <div class="eyebrow">{{ attempt.difficulty|upper }} · {{ attempt.question_type|upper }} · {{ attempt.source|upper }}</div>
+    <h1>{{ attempt.subject_name }}{% if attempt.topic_name %}: {{ attempt.topic_name }}{% endif %}</h1>
+    <p>{{ attempt.total_questions }} questions · Instant evaluation, explanations &amp; weak-topic detection on submit.</p>
   </div>
   <div class="heading-actions">
+    <span class="pill" style="background:#fef2f2;color:#dc2626" id="quizTimerPill">⏱ {{ '%02d'|format(attempt.time_limit_minutes) }}:00</span>
     <span class="pill pale-green" id="testProgressPill">0 / {{ questions|length }} answered</span>
-    <a class="btn-outline" href="{{ url_for('ai_test.index') }}">Back to Tests</a>
+    <a class="btn-outline" href="{{ url_for('ai_test.index') }}">Back</a>
   </div>
 </div>
 
 <form method="post" action="{{ url_for('ai_test.submit', attempt_id=attempt.id) }}" class="test-runner-form" id="aiTestForm">
   <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <input type="hidden" name="time_spent_seconds" id="timeSpentInput" value="0">
   <div class="test-question-stack">
     {% for q in questions %}
     <article class="panel test-q-card">
       <div class="test-q-head">
-        <span class="test-q-num">Question {{ loop.index }} of {{ questions|length }}</span>
+        <span class="test-q-num">Question {{ loop.index }} of {{ questions|length }} · {{ q.get('type', 'mcq')|upper }}</span>
         <span class="status-tag in-progress">{{ q.topic }}</span>
       </div>
       <h2 class="test-q-text">{{ q.question }}</h2>
+
+      {% if q.get('type') == 'conceptual' %}
+      <label class="test-conceptual-box">
+        <span>Your Conceptual Answer</span>
+        <textarea name="q_{{ q.id }}" rows="3" data-qid="{{ q.id }}" placeholder="Write a clear 1–3 sentence explanation covering the core concept..."></textarea>
+      </label>
+      {% else %}
       <div class="test-options-grid">
-        {% set q_loop = loop %}
         {% for opt in q.options %}
         <label class="test-option-card">
           <input type="radio" name="q_{{ q.id }}" value="{{ loop.index0 }}" data-qid="{{ q.id }}">
@@ -36,32 +44,35 @@
         </label>
         {% endfor %}
       </div>
+      {% endif %}
     </article>
     {% endfor %}
   </div>
 
   <div class="panel test-submit-bar">
     <div>
-      <b>Ready to evaluate your answers?</b>
-      <p>Submitting grades all 10 questions, explains wrong answers, and updates your weak topics &amp; study planner.</p>
+      <b>Ready to evaluate your quiz?</b>
+      <p>Submitting grades all questions, reveals explanations, and updates your weak topics &amp; study plan.</p>
     </div>
-    <button type="submit" class="btn-primary">Submit &amp; Evaluate Test</button>
+    <button type="submit" class="btn-primary">Submit &amp; Evaluate Quiz</button>
   </div>
 </form>
 
 {% elif mode == 'result' %}
 <div class="page-heading">
   <div>
-    <div class="eyebrow">AUTOMATIC TEST EVALUATION · {{ attempt.source|upper }}</div>
-    <h1>{{ attempt.subject_name }} Result</h1>
-    <p>Completed on {{ attempt.created_at.strftime('%d %b %Y, %I:%M %p') }} · Topic-wise scores saved to My Performance.</p>
+    <div class="eyebrow">AUTOMATIC EVALUATION · {{ attempt.difficulty|upper }} · {{ attempt.source|upper }}</div>
+    <h1>{{ attempt.subject_name }}{% if attempt.topic_name %}: {{ attempt.topic_name }}{% endif %} Result</h1>
+    <p>{{ attempt.created_at.strftime('%d %b %Y, %I:%M %p') }} · Time spent: {{ attempt.time_spent_seconds // 60 }}m {{ attempt.time_spent_seconds % 60 }}s</p>
   </div>
   <div class="heading-actions">
+    {% if attempt.topic_id %}
+    <a class="btn-outline" href="{{ url_for('ai_test.topic_quiz', topic_id=attempt.topic_id) }}">↻ Revise with New Questions</a>
+    {% endif %}
     <form method="post" action="{{ url_for('planner.generate') }}">
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-      <button class="btn-primary">Generate Study Plan for Weak Topics</button>
+      <button class="btn-primary">✦ Generate Study Plan for Weak Topics</button>
     </form>
-    <a class="btn-outline" href="{{ url_for('ai_test.index') }}">New Test</a>
   </div>
 </div>
 
@@ -77,22 +88,34 @@
     <span class="status-tag {{ attempt.category|lower }}">{{ attempt.category }}</span>
   </div>
   <div class="mini-kpi">
+    <small>Comparison vs Previous</small>
+    {% if score_delta is not none %}
+    <b class="{{ 'positive' if score_delta >= 0 else 'negative' }}">{{ '%+.0f'|format(score_delta) }}%</b>
+    <span>Previous: {{ '%.0f'|format(previous_attempt.percentage) }}%</span>
+    {% else %}
+    <b>First Try</b>
+    <span>Baseline recorded</span>
+    {% endif %}
+  </div>
+  <div class="mini-kpi">
     <small>Weak Topics Detected</small>
     <b>{{ weak_topics|length }}</b>
     <span>{% if weak_topics %}{{ weak_topics|join(', ') }}{% else %}None — great mastery!{% endif %}</span>
   </div>
-  <div class="mini-kpi">
-    <small>Next Step</small>
-    <b>{% if weak_topics %}Revise{% else %}Keep Going{% endif %}</b>
-    <span><a class="small-link" href="{{ url_for('marks.index') }}">View in My Performance →</a></span>
-  </div>
 </section>
+
+{% if attempt.ai_feedback %}
+<div class="planner-guidance" style="margin-bottom:16px">
+  <span>✦</span>
+  <div><b>AI Performance Insight</b><small>{{ attempt.ai_feedback }}</small></div>
+</div>
+{% endif %}
 
 <section class="panel test-breakdown-panel">
   <div class="panel-heading">
     <div>
-      <h2>Topic-wise Weakness Detection</h2>
-      <p>Topics at or below 50% are automatically added to your Syllabus &amp; prioritized in Smart Study Planner.</p>
+      <h2>Topic-wise Accuracy &amp; Weakness Detection</h2>
+      <p>Topics at or below 50% are added to your Weak Topics revision queue and prioritized in your Study Planner.</p>
     </div>
   </div>
   <div class="test-topic-grid">
@@ -114,14 +137,14 @@
   <div class="panel-heading">
     <div>
       <h2>Question-by-Question Review &amp; Explanations</h2>
-      <p>Review every answer and check explanations for any mistakes.</p>
+      <p>Review every answer, model response, and explanation.</p>
     </div>
   </div>
   <div class="test-review-stack">
     {% for q in review %}
     <article class="test-review-card {{ 'review-correct' if q.is_correct else 'review-wrong' }}">
       <div class="test-q-head">
-        <span class="test-q-num">Q{{ loop.index }} · {{ q.topic }}</span>
+        <span class="test-q-num">Q{{ loop.index }} · {{ q.topic }} · {{ q.type|upper }}</span>
         {% if q.is_correct %}
           <span class="status-tag strong">Correct</span>
         {% else %}
@@ -129,6 +152,14 @@
         {% endif %}
       </div>
       <h3>{{ q.question }}</h3>
+
+      {% if q.type == 'conceptual' %}
+      <div class="test-explanation">
+        <b>Your Answer:</b> {{ q.user_text or 'No answer submitted.' }}<br>
+        <b>Evaluation:</b> {{ q.concept_feedback }}<br>
+        <b>Model Answer:</b> {{ q.model_answer }}
+      </div>
+      {% else %}
       <div class="test-review-options">
         {% for opt in q.options %}
         {% set is_right_opt = (loop.index0 == q.correct_index) %}
@@ -141,6 +172,8 @@
         </div>
         {% endfor %}
       </div>
+      {% endif %}
+
       <div class="test-explanation">
         <b>Explanation:</b> {{ q.explanation }}
       </div>
@@ -152,12 +185,12 @@
 {% else %}
 <div class="page-heading">
   <div>
-    <div class="eyebrow">PRACTICE &amp; DIAGNOSTICS</div>
-    <h1>AI Test Generator</h1>
-    <p>Pick any subject to generate a 10-question MCQ test, get instant evaluation, and detect weak topics automatically.</p>
+    <div class="eyebrow">GOOGLE GEMINI AI · ADAPTIVE QUIZZES</div>
+    <h1>AI Quiz &amp; Weak Topic Center</h1>
+    <p>Generate topic-wise or subject-wise quizzes (5, 10, or 20 questions) with Easy/Medium/Hard difficulty and automatic revision.</p>
   </div>
   <div class="heading-actions">
-    <a class="btn-outline" href="{{ url_for('syllabus.index') }}">Manage Subjects</a>
+    <a class="btn-outline" href="{{ url_for('syllabus.index') }}">Pick Topic from Syllabus →</a>
   </div>
 </div>
 
@@ -165,34 +198,60 @@
   <article class="panel test-generator-card">
     <div class="panel-heading">
       <div>
-        <h2>Generate Subject-wise Test</h2>
-        <p>10 MCQs · 4 options each · Powered by built-in Demo Question Bank (or Gemini AI when API key is configured).</p>
+        <h2>Custom AI Quiz Generator</h2>
+        <p>Generates fresh questions every attempt using Gemini AI (with Smart Fallback Bank if no API key is set).</p>
       </div>
-      <span class="pill pale-green">Zero-Config Ready</span>
+      <span class="pill pale-green">Timed Quiz</span>
     </div>
 
     {% if subjects %}
     <form method="post" action="{{ url_for('ai_test.generate') }}" class="test-gen-form">
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-      <label>
-        Select Subject
-        <select name="subject_id" required>
-          {% for subject in subjects %}
-          <option value="{{ subject.id }}">{{ subject.name }}{% if subject.code %} ({{ subject.code }}){% endif %}</option>
-          {% endfor %}
-        </select>
-      </label>
-      <div class="test-feature-list">
-        <div><b>10 Questions</b><small>4 options per question with topic tags</small></div>
-        <div><b>Instant Marks</b><small>Auto-saved to My Performance &amp; Analytics</small></div>
-        <div><b>Weak Topic Sync</b><small>Feeds directly into Smart Study Planner</small></div>
+      <div class="form-grid">
+        <label>Subject
+          <select name="subject_id" id="quizSubjectSelect" required>
+            {% for subject in subjects %}
+            <option value="{{ subject.id }}">{{ subject.name }}{% if subject.code %} ({{ subject.code }}){% endif %}</option>
+            {% endfor %}
+          </select>
+        </label>
+        <label>Topic (optional)
+          <select name="topic_id" id="quizTopicSelect">
+            <option value="">All Subject Topics</option>
+            {% for t in topics %}
+            <option value="{{ t.id }}" data-subject="{{ t.subject_id }}">{{ t.subject.name }} · {{ t.title }}</option>
+            {% endfor %}
+          </select>
+        </label>
+        <label>Questions
+          <select name="count">
+            <option value="5">5 Questions (5 min)</option>
+            <option value="10" selected>10 Questions (10 min)</option>
+            <option value="20">20 Questions (20 min)</option>
+          </select>
+        </label>
+        <label>Difficulty
+          <select name="difficulty">
+            <option value="Adaptive">Adaptive (Based on Past Score)</option>
+            <option value="Easy">Easy</option>
+            <option value="Medium" selected>Medium</option>
+            <option value="Hard">Hard</option>
+          </select>
+        </label>
+        <label style="grid-column:1/-1">Question Format
+          <select name="question_type">
+            <option value="Mixed" selected>Mixed (MCQs + Conceptual Questions)</option>
+            <option value="MCQ">MCQs Only (4 Options)</option>
+            <option value="Conceptual">Conceptual Short-Answer Only</option>
+          </select>
+        </label>
       </div>
-      <button type="submit" class="btn-primary wide">Generate 10-Question Test</button>
+      <button type="submit" class="btn-primary wide">✦ Start Timed AI Quiz</button>
     </form>
     {% else %}
     <div class="empty-state compact">
       <b>No subjects added yet</b>
-      <small>Add a subject like DBMS, Operating Systems, or DSA in Syllabus first.</small>
+      <small>Add a subject in Syllabus first to start generating quizzes.</small>
       <a class="btn-primary" href="{{ url_for('syllabus.index') }}">Add Your First Subject</a>
     </div>
     {% endif %}
@@ -201,23 +260,54 @@
   <article class="panel">
     <div class="panel-heading">
       <div>
-        <h2>How Adaptive Testing Works</h2>
-        <p>Your test loop connects straight into your study workflow.</p>
+        <h2>AI Study Recommendations</h2>
+        <p>Personalized next steps from your quiz history.</p>
       </div>
     </div>
     <div class="advice-list">
-      <div class="advice-item"><span>1.</span><p><b>Pick a Subject:</b> Choose DBMS, OS, DSA, Computer Networks, Maths, or any custom subject.</p></div>
-      <div class="advice-item"><span>2.</span><p><b>Attempt 10 MCQs:</b> Submit once finished to get instant marks and Weak/Average/Strong classification.</p></div>
-      <div class="advice-item"><span>3.</span><p><b>Review &amp; Plan:</b> Read wrong-answer explanations and generate a Smart Study Plan around weak topics.</p></div>
+      {% for rec in recommendations %}
+      <div class="advice-item"><span>✦</span><p>{{ rec }}</p></div>
+      {% endfor %}
     </div>
   </article>
 </section>
 
+{% if weak_masteries %}
 <section class="panel table-panel">
   <div class="panel-heading">
     <div>
-      <h2>Recent Test Attempts</h2>
-      <p>Revisit past evaluations, topic breakdowns, and explanations anytime.</p>
+      <h2>Weak Topics Needing Automatic Revision</h2>
+      <p>Topics with low accuracy — click Revise to generate a new, non-repeating quiz at adjusted difficulty.</p>
+    </div>
+  </div>
+  <div class="test-topic-grid">
+    {% for m in weak_masteries %}
+    <div class="test-topic-row">
+      <div class="test-topic-head">
+        <div>
+          <b>{{ m.topic_name }}</b>
+          <span class="table-sub">{{ m.subject_name }} · {{ m.attempts_count }} attempt(s) · Best: {{ '%.0f'|format(m.best_score) }}%</span>
+        </div>
+        <span class="status-tag weak">{{ '%.0f'|format(m.accuracy) }}% Accuracy</span>
+      </div>
+      <div class="progress-track"><span style="width:{{ m.accuracy }}%;background:#ef4444"></span></div>
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <small class="muted-small" style="margin:0">Next Difficulty: <b>{{ m.recommended_difficulty }}</b></small>
+        {% if m.topic_id %}
+        <a class="btn-small" href="{{ url_for('ai_test.topic_quiz', topic_id=m.topic_id, difficulty=m.recommended_difficulty, count=5) }}">↻ Revise Weak Topic</a>
+        {% endif %}
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+</section>
+{% endif %}
+
+<section class="panel table-panel">
+  <div class="panel-heading">
+    <div>
+      <h2>Quiz History &amp; Score Comparison</h2>
+      <p>Track past quiz attempts, difficulty levels, and weak topics.</p>
     </div>
   </div>
   {% if history %}
@@ -225,8 +315,8 @@
     <table class="data-table">
       <thead>
         <tr>
-          <th>Subject</th>
-          <th>Source</th>
+          <th>Subject / Topic</th>
+          <th>Config</th>
           <th>Score</th>
           <th>Status</th>
           <th>Weak Topics</th>
@@ -238,8 +328,8 @@
         {% for row in history %}
         {% set item = row.attempt %}
         <tr>
-          <td><b>{{ item.subject_name }}</b></td>
-          <td>{{ item.source }}</td>
+          <td><b>{{ item.subject_name }}</b>{% if item.topic_name %}<span class="table-sub">{{ item.topic_name }}</span>{% endif %}</td>
+          <td>{{ item.difficulty }} · {{ item.question_type }}<span class="table-sub">{{ item.source }}</span></td>
           <td><b>{{ item.correct_count }}/{{ item.total_questions }}</b> ({{ '%.0f'|format(item.percentage) }}%)</td>
           <td><span class="status-tag {{ item.category|lower }}">{{ item.category }}</span></td>
           <td>{% if row.weak_topics %}{{ row.weak_topics|join(', ') }}{% else %}<span class="table-sub">None</span>{% endif %}</td>
@@ -252,8 +342,8 @@
   </div>
   {% else %}
   <div class="empty-state compact">
-    <b>No tests attempted yet</b>
-    <small>Generate your first 10-question test above to see your score breakdown and weak topics.</small>
+    <b>No quizzes attempted yet</b>
+    <small>Generate your first AI quiz above or click any topic in Syllabus.</small>
   </div>
   {% endif %}
 </section>
@@ -267,15 +357,35 @@
 (() => {
   const form = document.getElementById("aiTestForm");
   const pill = document.getElementById("testProgressPill");
+  const timerPill = document.getElementById("quizTimerPill");
+  const spentInput = document.getElementById("timeSpentInput");
   if (!form || !pill) return;
+
   const total = {{ questions|length }};
   const updateCount = () => {
-    const answered = new Set(
-      Array.from(form.querySelectorAll('input[type="radio"]:checked')).map(el => el.dataset.qid)
-    ).size;
-    pill.textContent = `${answered} / ${total} answered`;
+    const answered = new Set();
+    form.querySelectorAll('input[type="radio"]:checked').forEach(el => answered.add(el.dataset.qid));
+    form.querySelectorAll('textarea').forEach(el => { if (el.value.trim()) answered.add(el.dataset.qid); });
+    pill.textContent = `${answered.size} / ${total} answered`;
   };
   form.addEventListener("change", updateCount);
+  form.addEventListener("input", updateCount);
+
+  let remaining = {{ (attempt.time_limit_minutes or 10) * 60 }};
+  let elapsed = 0;
+  const tick = () => {
+    elapsed += 1;
+    if (spentInput) spentInput.value = String(elapsed);
+    if (remaining > 0) remaining -= 1;
+    const mins = String(Math.floor(remaining / 60)).padStart(2, "0");
+    const secs = String(remaining % 60).padStart(2, "0");
+    if (timerPill) timerPill.textContent = `⏱ ${mins}:${secs}`;
+    if (remaining <= 0) {
+      clearInterval(interval);
+      form.submit();
+    }
+  };
+  const interval = setInterval(tick, 1000);
 })();
 </script>
 {% endif %}

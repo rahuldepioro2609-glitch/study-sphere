@@ -5,7 +5,7 @@
   <div>
     <div class="eyebrow">YOUR ROADMAP TO READY</div>
     <h1>Syllabus Management</h1>
-    <p>Organize subjects, chapters, and topic status with clear visual progress.</p>
+    <p>Organize subjects, units, chapters, and click any topic to launch an AI quiz.</p>
   </div>
   <a href="#add-subject" class="btn-primary">+ Add Subject</a>
 </div>
@@ -59,12 +59,35 @@
   </form>
 </section>
 
+<section class="panel form-panel" id="import-syllabus">
+  <div class="panel-heading">
+    <div>
+      <h2>Smart Syllabus Import (AI Auto-Divide)</h2>
+      <p>Upload or paste your complete syllabus to automatically divide it into units, chapters, and clickable topics.</p>
+    </div>
+  </div>
+  {% if subjects %}
+    <form method="post" action="{{ url_for('syllabus.import_syllabus') }}" enctype="multipart/form-data" class="form-grid">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <label>Subject<select name="subject_id" required>{% for subject in subjects %}<option value="{{ subject.id }}">{{ subject.name }}</option>{% endfor %}</select></label>
+      <label>Upload syllabus file (.txt / .md)<input name="syllabus_file" type="file" accept=".txt,.md,.csv"></label>
+      <label style="grid-column:1/-1">Or paste complete syllabus
+        <textarea name="syllabus_text" rows="4" placeholder="Unit 1: Relational Model&#10;ER Diagrams, Keys, Normalization, BCNF&#10;&#10;Unit 2: Transactions&#10;ACID Properties, Concurrency Control, Deadlocks"></textarea>
+      </label>
+      <div class="form-submit"><button class="btn-primary">✦ Auto-Divide &amp; Import Syllabus <span>→</span></button></div>
+    </form>
+  {% else %}
+    <div class="inline-hint">Create a subject above before importing a syllabus.</div>
+  {% endif %}
+</section>
+
 <section class="panel form-panel">
-  <div class="panel-heading"><div><h2>Add a Syllabus Topic</h2><p>Track chapters, deadlines, and revision status.</p></div></div>
+  <div class="panel-heading"><div><h2>Add a Syllabus Topic</h2><p>Track units, chapters, deadlines, and revision status.</p></div></div>
   {% if subjects %}
     <form method="post" action="{{ url_for('syllabus.add_topic') }}" class="form-grid">
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
       <label>Subject<select name="subject_id" required>{% for subject in subjects %}<option value="{{ subject.id }}">{{ subject.name }}</option>{% endfor %}</select></label>
+      <label>Unit<input name="unit_name" maxlength="120" value="Unit 1" placeholder="Unit 1"></label>
       <label>Chapter<input name="chapter_name" required maxlength="120" placeholder="Relational model"></label>
       <label>Topic<input name="title" required maxlength="160" placeholder="Normalization"></label>
       <label>Deadline<input name="deadline" type="date"></label>
@@ -78,7 +101,7 @@
 
 <section class="panel table-panel">
   <div class="panel-heading">
-    <div><h2>Topic Tracker</h2><p>Color-coded status cards for quick chapter review.</p></div>
+    <div><h2>Topic Tracker</h2><p>Click any topic to generate an AI quiz, or manage completion status.</p></div>
     <form method="get" class="filter-form">
       <select name="status" onchange="this.form.submit()">
         <option value="All" {% if status=='All' %}selected{% endif %}>All topics</option>
@@ -95,8 +118,8 @@
         <div class="topic-card-head">
           <span class="topic-check {{ topic.status|lower|replace(' ','-') }}">{{ '✓' if topic.status == 'Completed' else ('◔' if topic.status == 'In Progress' else '○') }}</span>
           <div class="topic-info">
-            <b>{{ topic.title }}</b>
-            <small>{{ topic.subject.name }} · {{ topic.chapter_name }}</small>
+            <b><a class="topic-quiz-link" href="{{ url_for('ai_test.topic_quiz', topic_id=topic.id) }}" title="Generate AI Quiz for {{ topic.title }}">{{ topic.title }}</a></b>
+            <small>{{ topic.subject.name }} · {{ topic.unit_name or 'Unit 1' }} · {{ topic.chapter_name }}</small>
           </div>
           <span class="status-tag {{ topic.status|lower|replace(' ','-') }}">{{ topic.status }}</span>
         </div>
@@ -105,11 +128,13 @@
           <span>{{ topic.revision_count }} revision(s)</span>
         </div>
         <div class="topic-card-actions">
+          <a class="small-link" href="{{ url_for('ai_test.topic_quiz', topic_id=topic.id) }}">✦ AI Quiz →</a>
           <details class="action-details">
             <summary>Edit</summary>
             <form method="post" action="{{ url_for('syllabus.edit_topic', topic_id=topic.id) }}" class="inline-edit">
               <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
               <label>Subject<select name="subject_id">{% for subject in subjects %}<option value="{{ subject.id }}" {% if topic.subject_id == subject.id %}selected{% endif %}>{{ subject.name }}</option>{% endfor %}</select></label>
+              <label>Unit<input name="unit_name" value="{{ topic.unit_name or 'Unit 1' }}"></label>
               <label>Chapter<input name="chapter_name" required value="{{ topic.chapter_name }}"></label>
               <label>Topic<input name="title" required value="{{ topic.title }}"></label>
               <label>Deadline<input name="deadline" type="date" value="{{ topic.deadline.isoformat() if topic.deadline else '' }}"></label>
@@ -126,7 +151,7 @@
       {% endfor %}
     </div>
   {% else %}
-    <div class="empty-state compact"><span>▦</span><b>No topics in this view</b><small>Add syllabus topics or change the filter.</small></div>
+    <div class="empty-state compact"><span>▦</span><b>No topics in this view</b><small>Add syllabus topics or import your syllabus above.</small></div>
   {% endif %}
 </section>
 
