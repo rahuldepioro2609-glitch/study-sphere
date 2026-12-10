@@ -550,7 +550,7 @@ def _try_gemini_generation(subject_name, topic_titles):
                 "explanation": str(item.get("explanation") or "Review this concept in your notes.").strip(),
             })
         return normalized
-    except (urllib.error.URLError, KeyError, ValueError, TypeError, json.JSONDecodeError):
+    except (TimeoutError, OSError, urllib.error.URLError, KeyError, ValueError, TypeError, json.JSONDecodeError):
         return None
 
 

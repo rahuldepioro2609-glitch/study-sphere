@@ -1,5 +1,6 @@
 import io
 import json
+import os
 import unittest
 from unittest.mock import patch
 from datetime import date, timedelta
@@ -16,6 +17,8 @@ from models import (
 
 class StudySphereFlowTests(unittest.TestCase):
     def setUp(self):
+        # Keep automated tests fast & deterministic (offline fallback) without live Gemini network delays
+        self._prev_gemini_key = os.environ.pop("GEMINI_API_KEY", None)
         self.app = create_app({
             "TESTING": True,
             "SECRET_KEY": "test-key-not-for-production",
@@ -41,6 +44,8 @@ class StudySphereFlowTests(unittest.TestCase):
         with self.app.app_context():
             db.session.remove()
             db.drop_all()
+        if self._prev_gemini_key is not None:
+            os.environ["GEMINI_API_KEY"] = self._prev_gemini_key
 
     def _csrf(self, client, path="/dashboard"):
         response = client.get(path)
