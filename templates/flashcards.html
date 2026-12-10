@@ -1,0 +1,297 @@
+{% extends "base.html" %}
+{% block title %}AI Flashcards{% endblock %}{% block breadcrumb %}AI Flashcards{% endblock %}
+{% block content %}
+<div class="page-heading">
+  <div>
+    <div class="eyebrow">SPACED REPETITION · ACTIVE RECALL</div>
+    <h1>AI Flashcards &amp; Memory Deck</h1>
+    <p>Generate instant Q&amp;A flashcards from any topic or notes, flip to recall, and master concepts with smart spaced repetition.</p>
+  </div>
+  <div class="heading-actions">
+    {% if not usage.is_premium %}
+    <span class="pill">{{ usage.remaining }} / {{ usage.limit }} free AI decks left</span>
+    {% else %}
+    <span class="pill pale-green">👑 Unlimited Pro AI Decks</span>
+    {% endif %}
+  </div>
+</div>
+
+<div class="analytics-kpis">
+  <article class="mini-kpi">
+    <small>Total Flashcards</small>
+    <b>{{ kpis.total }}</b>
+    <span>Across your study decks</span>
+  </article>
+  <article class="mini-kpi">
+    <small>Due Today</small>
+    <b class="{{ 'negative' if kpis.due > 0 else 'positive' }}">{{ kpis.due }}</b>
+    <span>Ready for active recall</span>
+  </article>
+  <article class="mini-kpi">
+    <small>Mastered</small>
+    <b class="positive">{{ kpis.mastered }} <i>({{ kpis.mastered_pct }}%)</i></b>
+    <span>Long-term memory locked</span>
+  </article>
+  <article class="mini-kpi">
+    <small>Study Shortcut</small>
+    <b>Space</b>
+    <span>Flip card · Keys 1 / 2 / 3 rate</span>
+  </article>
+</div>
+
+{% if study_queue %}
+<section class="panel fc-stage-panel">
+  <div class="panel-heading">
+    <div>
+      <h2>Interactive Study Session</h2>
+      <p>Click the card or press <b>Space</b> to reveal the answer, then rate how well you recalled it.</p>
+    </div>
+    <div class="fc-stage-meta">
+      <span class="pill" id="fcProgressPill">Card 1 / {{ study_queue|length }}</span>
+      <span class="status-tag" id="fcMasteryBadge">{{ study_queue[0].mastery_level }}</span>
+    </div>
+  </div>
+
+  <div class="fc-flip-scene" id="fcFlipScene" tabindex="0" role="button" aria-label="Flip flashcard">
+    <div class="fc-flip-card" id="fcFlipCard">
+      <div class="fc-face fc-front">
+        <span class="fc-face-label" id="fcDeckLabel">{{ study_queue[0].deck_name }}</span>
+        <div class="fc-card-text" id="fcFrontText">{{ study_queue[0].front }}</div>
+        <div class="fc-hint" id="fcHintText" {% if not study_queue[0].hint %}hidden{% endif %}>💡 Hint: {{ study_queue[0].hint }}</div>
+        <small class="fc-tap-cue">Tap card or press Space to flip ↻</small>
+      </div>
+      <div class="fc-face fc-back">
+        <span class="fc-face-label">ANSWER</span>
+        <div class="fc-card-text" id="fcBackText">{{ study_queue[0].back }}</div>
+        <small class="fc-tap-cue">Rate your recall below to schedule next review</small>
+      </div>
+    </div>
+  </div>
+
+  <div class="fc-rate-bar">
+    <button type="button" class="fc-rate-btn again" data-rating="again">
+      <b>1 · Again</b>
+      <small>Review today</small>
+    </button>
+    <button type="button" class="fc-rate-btn good" data-rating="good">
+      <b>2 · Good</b>
+      <small>+2 to 6 days</small>
+    </button>
+    <button type="button" class="fc-rate-btn easy" data-rating="easy">
+      <b>3 · Easy</b>
+      <small>Mastered (+4d+)</small>
+    </button>
+  </div>
+  <div id="fcToast" class="fc-inline-toast" hidden></div>
+</section>
+{% endif %}
+
+<div class="fc-forms-grid">
+  <section class="panel">
+    <div class="panel-heading">
+      <div>
+        <h2>✦ Generate AI Flashcards</h2>
+        <p>Enter a topic or paste quick notes — {{ active_assistant.name }} AI builds 6–10 crisp recall cards.</p>
+      </div>
+    </div>
+    <form method="post" action="{{ url_for('flashcards.generate') }}" class="form-grid">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <label>Topic / Deck Name *
+        <input name="deck_name" required maxlength="120" placeholder="e.g. OS Deadlocks & Banker's Algorithm">
+      </label>
+      <label>Subject (Optional)
+        <select name="subject_id">
+          <option value="">General</option>
+          {% for s in subjects %}
+          <option value="{{ s.id }}">{{ s.name }}</option>
+          {% endfor %}
+        </select>
+      </label>
+      <label class="full">Paste Notes / Definitions (Optional — improves accuracy)
+        <textarea name="source_text" rows="4" placeholder="Paste key points, formulas, or definitions (Term: Definition format works great)..."></textarea>
+      </label>
+      <label>Number of Cards
+        <select name="count">
+          <option value="6" selected>6 Cards</option>
+          <option value="8">8 Cards</option>
+          <option value="10">10 Cards</option>
+        </select>
+      </label>
+      <div class="form-submit">
+        <button type="submit" class="btn-primary wide">✦ Generate AI Deck →</button>
+      </div>
+    </form>
+  </section>
+
+  <section class="panel">
+    <div class="panel-heading">
+      <div>
+        <h2>+ Add Custom Card</h2>
+        <p>Create your own flashcard manually anytime (always free).</p>
+      </div>
+    </div>
+    <form method="post" action="{{ url_for('flashcards.add') }}" class="form-grid">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <label>Deck Name
+        <input name="deck_name" maxlength="120" placeholder="e.g. DBMS Formulas" value="Custom Deck">
+      </label>
+      <label>Subject (Optional)
+        <select name="subject_id">
+          <option value="">General</option>
+          {% for s in subjects %}
+          <option value="{{ s.id }}">{{ s.name }}</option>
+          {% endfor %}
+        </select>
+      </label>
+      <label class="full">Front (Question / Term) *
+        <input name="front" required maxlength="240" placeholder="e.g. What is Boyce-Codd Normal Form (BCNF)?">
+      </label>
+      <label class="full">Back (Answer) *
+        <textarea name="back" rows="2" required placeholder="Every determinant must be a candidate key..."></textarea>
+      </label>
+      <label class="full">Hint (Optional)
+        <input name="hint" maxlength="200" placeholder="e.g. Stronger than 3NF">
+      </label>
+      <div class="form-submit full">
+        <button type="submit" class="btn-outline wide">+ Save Flashcard</button>
+      </div>
+    </form>
+  </section>
+</div>
+
+<section class="panel table-panel">
+  <div class="panel-heading">
+    <div>
+      <h2>Your Flashcard Library ({{ all_cards|length }})</h2>
+      <p>Filter by review status or subject to focus your revision</p>
+    </div>
+    <form method="get" action="{{ url_for('flashcards.index') }}" class="filter-form" style="display:flex;gap:8px;flex-wrap:wrap;">
+      <select name="filter" onchange="this.form.submit()">
+        <option value="due" {{ 'selected' if mode == 'due' }}>Due Today</option>
+        <option value="all" {{ 'selected' if mode == 'all' }}>All Cards</option>
+        <option value="mastered" {{ 'selected' if mode == 'mastered' }}>Mastered</option>
+      </select>
+      <select name="subject_id" onchange="this.form.submit()">
+        <option value="">All Subjects</option>
+        {% for s in subjects %}
+        <option value="{{ s.id }}" {{ 'selected' if subject_filter == s.id }}>{{ s.name }}</option>
+        {% endfor %}
+      </select>
+    </form>
+  </div>
+
+  {% if all_cards %}
+  <div class="fc-library-grid">
+    {% for card in all_cards %}
+    <article class="fc-mini-card">
+      <div class="fc-mini-head">
+        <span class="status-tag {{ 'completed' if card.mastery_level == 'Mastered' else ('in-progress' if card.mastery_level == 'Learning' else 'pending') }}">{{ card.mastery_level }}</span>
+        <small>{{ card.deck_name }}</small>
+        <form method="post" action="{{ url_for('flashcards.delete', card_id=card.id) }}" class="inline-form" onsubmit="return confirm('Delete this flashcard?');">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button type="submit" class="delete-link" title="Delete">✕</button>
+        </form>
+      </div>
+      <b>{{ card.front }}</b>
+      <p>{{ card.back }}</p>
+      <div class="fc-mini-foot">
+        <span>Reviews: {{ card.review_count }}</span>
+        <span>Due: {{ card.due_date.strftime('%d %b') }}</span>
+      </div>
+    </article>
+    {% endfor %}
+  </div>
+  {% else %}
+  <div class="empty-state compact">
+    <span>🗂️</span>
+    <b>No flashcards yet</b>
+    <small>Generate an AI deck above or add your first custom Q&amp;A card to begin spaced repetition.</small>
+  </div>
+  {% endif %}
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(() => {
+  const queue = {{ study_queue|tojson }};
+  if (!queue.length) return;
+  const csrf = document.querySelector('meta[name="csrf-token"]')?.content || "";
+  let idx = 0;
+
+  const scene = document.getElementById("fcFlipScene");
+  const cardEl = document.getElementById("fcFlipCard");
+  const deckLabel = document.getElementById("fcDeckLabel");
+  const frontText = document.getElementById("fcFrontText");
+  const backText = document.getElementById("fcBackText");
+  const hintText = document.getElementById("fcHintText");
+  const progressPill = document.getElementById("fcProgressPill");
+  const masteryBadge = document.getElementById("fcMasteryBadge");
+  const toastEl = document.getElementById("fcToast");
+
+  function renderCard() {
+    const item = queue[idx];
+    if (!item) return;
+    cardEl.classList.remove("flipped");
+    deckLabel.textContent = item.subject_name ? `${item.deck_name} · ${item.subject_name}` : item.deck_name;
+    frontText.textContent = item.front;
+    backText.textContent = item.back;
+    if (item.hint) {
+      hintText.textContent = `💡 Hint: ${item.hint}`;
+      hintText.hidden = false;
+    } else {
+      hintText.hidden = true;
+    }
+    progressPill.textContent = `Card ${idx + 1} / ${queue.length}`;
+    masteryBadge.textContent = item.mastery_level;
+  }
+
+  function flipCard() {
+    cardEl.classList.toggle("flipped");
+  }
+
+  if (scene) {
+    scene.addEventListener("click", flipCard);
+  }
+
+  async function rateCard(rating) {
+    const item = queue[idx];
+    if (!item) return;
+    try {
+      const res = await fetch(`/flashcards/${item.id}/review`, {
+        method: "POST",
+        headers: {"Content-Type": "application/json", "X-CSRF-Token": csrf},
+        body: JSON.stringify({rating}),
+      });
+      const data = await res.json();
+      if (res.ok && data.success) {
+        item.mastery_level = data.mastery_level;
+        if (toastEl) {
+          toastEl.textContent = `Saved (${rating.toUpperCase()}) · Mastery: ${data.mastery_level} · Next review: ${data.due_date}`;
+          toastEl.hidden = false;
+        }
+        idx = (idx + 1) % queue.length;
+        renderCard();
+      }
+    } catch {
+      if (toastEl) {
+        toastEl.textContent = "Could not save review right now.";
+        toastEl.hidden = false;
+      }
+    }
+  }
+
+  document.querySelectorAll(".fc-rate-btn").forEach((btn) => {
+    btn.addEventListener("click", () => rateCard(btn.dataset.rating));
+  });
+
+  document.addEventListener("keydown", (e) => {
+    if (["INPUT", "TEXTAREA", "SELECT"].includes(document.activeElement?.tagName)) return;
+    if (e.code === "Space") { e.preventDefault(); flipCard(); }
+    if (e.key === "1") rateCard("again");
+    if (e.key === "2") rateCard("good");
+    if (e.key === "3") rateCard("easy");
+  });
+})();
+</script>
+{% endblock %}

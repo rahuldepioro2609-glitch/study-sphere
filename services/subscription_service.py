@@ -76,6 +76,7 @@ PRO_FEATURES = {
     "pdf_report": "PDF Study Reports",
     "syllabus_import": "Smart Syllabus AI Import",
     "exam_pack": "AI Exam Pack (PDF/PYQ)",
+    "flashcards": "AI Flashcards Generator",
 }
 
 

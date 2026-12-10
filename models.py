@@ -51,6 +51,7 @@ class User(UserMixin, db.Model):
     support_tickets = db.relationship("SupportTicket", back_populates="user", cascade="all, delete-orphan")
     feature_usages = db.relationship("FeatureUsage", back_populates="user", cascade="all, delete-orphan")
     exam_packs = db.relationship("ExamPack", back_populates="user", cascade="all, delete-orphan")
+    flashcards = db.relationship("Flashcard", back_populates="user", cascade="all, delete-orphan")
 
     def set_password(self, password):
         self.password_hash = generate_password_hash(password)
@@ -348,3 +349,23 @@ class ReferralLog(db.Model):
 
     referrer = db.relationship("User", foreign_keys=[referrer_id])
     referred_user = db.relationship("User", foreign_keys=[referred_user_id])
+
+
+class Flashcard(db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey("user.id", ondelete="CASCADE"), nullable=False, index=True)
+    subject_id = db.Column(db.Integer, db.ForeignKey("subject.id", ondelete="SET NULL"), nullable=True)
+    deck_name = db.Column(db.String(120), nullable=False, default="General")
+    front = db.Column(db.Text, nullable=False)
+    back = db.Column(db.Text, nullable=False)
+    hint = db.Column(db.String(200), nullable=False, default="")
+    interval_days = db.Column(db.Integer, nullable=False, default=0)
+    ease_factor = db.Column(db.Float, nullable=False, default=2.5)
+    review_count = db.Column(db.Integer, nullable=False, default=0)
+    mastery_level = db.Column(db.String(20), nullable=False, default="New")  # New | Learning | Mastered
+    due_date = db.Column(db.Date, nullable=False, default=date.today, index=True)
+    last_reviewed_at = db.Column(db.DateTime(timezone=True), nullable=True)
+    created_at = db.Column(db.DateTime(timezone=True), default=utcnow, nullable=False)
+
+    user = db.relationship("User", back_populates="flashcards")
+    subject = db.relationship("Subject")

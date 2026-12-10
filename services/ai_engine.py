@@ -807,3 +807,80 @@ def generate_exam_pack(title, raw_text, doc_type="Notes", subject_name="", assis
             }, f"{mentor['name']} AI · Gemini"
 
     return _fallback_exam_pack(title, cleaned, doc_type, subject_name, mentor)
+
+
+def _fallback_flashcards(deck_name, raw_text, subject_name, count):
+    lines = [
+        re.sub(r"^(?:[-*•]+|\d+[.)])\s*", "", ln).strip()
+        for ln in (raw_text or "").splitlines()
+        if len(ln.strip()) >= 8
+    ]
+    cards = []
+    for ln in lines:
+        if ":" in ln and len(ln.split(":", 1)[0]) <= 80:
+            term, definition = ln.split(":", 1)
+            if term.strip() and definition.strip():
+                cards.append({
+                    "front": f"What is {term.strip()}?",
+                    "back": definition.strip()[:350],
+                    "hint": f"Key concept in {subject_name or deck_name}",
+                })
+        elif len(ln) >= 18:
+            words = ln.split()
+            key_phrase = " ".join(words[:4]).rstrip(".,;:")
+            cards.append({
+                "front": f"Explain: {key_phrase} ({deck_name})",
+                "back": ln[:350],
+                "hint": f"Recall the core rule in {deck_name}",
+            })
+        if len(cards) >= count:
+            break
+
+    templates = [
+        (f"Define the core principle of {deck_name}.", f"{deck_name} focuses on structured rules, key definitions, and practical application in {subject_name or 'this subject'}.", "Start with the formal definition"),
+        (f"What is the most common exam mistake in {deck_name}?", f"Skipping boundary conditions, formulas, or step-by-step justification while solving {deck_name} problems.", "Think about edge cases"),
+        (f"Give one real-world use case of {deck_name}.", f"{deck_name} is applied to optimize reliability, accuracy, and efficiency in real-world {subject_name or 'engineering'} systems.", "Connect theory to practice"),
+        (f"How do you quickly revise {deck_name} before an exam?", f"Summarize key formulas, draw one labeled diagram, and solve 2 high-yield previous year questions on {deck_name}.", "3-step revision rule"),
+        (f"What key terms should every answer on {deck_name} include?", f"Core definition, governing rule/theorem, complexity or trade-off, and a neat illustrative example.", "Examiner marking rubric"),
+        (f"Compare basic vs. advanced problems in {deck_name}.", f"Basic problems test direct formula/definition recall; advanced problems combine multiple constraints and edge cases.", "Look for multi-step constraints"),
+    ]
+    idx = 0
+    while len(cards) < count and idx < len(templates):
+        f_txt, b_txt, h_txt = templates[idx]
+        cards.append({"front": f_txt, "back": b_txt, "hint": h_txt})
+        idx += 1
+    return cards[:count], "Smart Card Builder"
+
+
+def generate_flashcards(deck_name, raw_text="", subject_name="", count=6, assistant_key="depali"):
+    """Generate crisp spaced-repetition flashcards via Gemini AI with smart offline fallback."""
+    mentor = get_assistant_profile(assistant_key)
+    count = max(4, min(10, int(count or 6)))
+    title = (deck_name or subject_name or "Study Deck").strip()[:120]
+    cleaned = (raw_text or "").strip()
+
+    source_block = f"\nSource notes:\n{cleaned[:7000]}" if cleaned else ""
+    prompt = (
+        f"You are {mentor['name']}, a {mentor['persona']} inside StudySphere.\n"
+        f"Create exactly {count} high-yield exam revision flashcards for '{title}'"
+        f"{f' (Subject: {subject_name})' if subject_name else ''}.{source_block}\n"
+        "Return ONLY a JSON array of objects, each with keys:\n"
+        '- "front": concise question or term prompt (under 140 chars)\n'
+        '- "back": crisp, memorable answer (1-3 sentences, under 320 chars)\n'
+        '- "hint": short 4-8 word memory cue (under 90 chars)\n'
+    )
+    ai_items = _call_gemini_json(prompt, timeout=20)
+    if isinstance(ai_items, list) and ai_items:
+        cards = []
+        for item in ai_items[:count]:
+            if not isinstance(item, dict):
+                continue
+            front = str(item.get("front") or "").strip()[:240]
+            back = str(item.get("back") or "").strip()[:500]
+            hint = str(item.get("hint") or "").strip()[:180]
+            if front and back:
+                cards.append({"front": front, "back": back, "hint": hint})
+        if len(cards) >= 3:
+            return cards, f"{mentor['name']} AI · Gemini"
+
+    return _fallback_flashcards(title, cleaned, subject_name, count)

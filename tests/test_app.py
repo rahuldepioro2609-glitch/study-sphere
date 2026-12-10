@@ -972,6 +972,74 @@ class StudySphereFlowTests(unittest.TestCase):
         with self.app.app_context():
             self.assertIsNone(db.session.get(CouponCode, coupon_id))
 
+    def test_ai_flashcards_spaced_repetition_and_limits(self):
+        from models import Flashcard
+        self.assertEqual(self.client.get("/flashcards/").status_code, 200)
+
+        # 1. Manual flashcard add (always free)
+        add_resp = self._post("/flashcards/add", {
+            "deck_name": "DBMS Core",
+            "front": "What is a Foreign Key?",
+            "back": "A column that references the primary key of another table to maintain referential integrity.",
+            "hint": "Links two tables",
+        })
+        self.assertEqual(add_resp.status_code, 302)
+        with self.app.app_context():
+            manual_card = Flashcard.query.filter_by(front="What is a Foreign Key?").first()
+            self.assertIsNotNone(manual_card)
+            manual_id = manual_card.id
+
+        # 2. Spaced repetition review (again -> Learning/today, easy -> Mastered/+4 days)
+        token = self._csrf(self.client, "/flashcards/")
+        again_res = self.client.post(
+            f"/flashcards/{manual_id}/review",
+            json={"rating": "again"},
+            headers={"X-CSRF-Token": token},
+        )
+        self.assertEqual(again_res.status_code, 200)
+        self.assertEqual(again_res.get_json()["mastery_level"], "Learning")
+
+        easy_res = self.client.post(
+            f"/flashcards/{manual_id}/review",
+            json={"rating": "easy"},
+            headers={"X-CSRF-Token": token},
+        )
+        self.assertEqual(easy_res.status_code, 200)
+        self.assertEqual(easy_res.get_json()["mastery_level"], "Mastered")
+        self.assertGreaterEqual(easy_res.get_json()["interval_days"], 4)
+
+        # 3. AI Flashcards generation: 2 free tries allowed, 3rd triggers upgrade
+        for i in range(2):
+            gen_resp = self._post("/flashcards/generate", {
+                "deck_name": f"OS Deck {i + 1}",
+                "source_text": "Mutex: Binary lock for mutual exclusion.\nSemaphore: Signaling counter for synchronization.",
+                "count": "4",
+            })
+            self.assertEqual(gen_resp.status_code, 302)
+            self.assertNotIn("upgrade=1", gen_resp.headers["Location"])
+
+        third_gen = self._post("/flashcards/generate", {
+            "deck_name": "Blocked 3rd Deck",
+            "source_text": "TCP vs UDP differences.",
+            "count": "4",
+        })
+        self.assertEqual(third_gen.status_code, 302)
+        self.assertIn("upgrade=1", third_gen.headers["Location"])
+
+        # 4. User isolation & delete
+        other = self.app.test_client()
+        other_csrf = self._csrf(other, "/register")
+        self.assertEqual(other.post("/register", data={
+            "csrf_token": other_csrf,
+            "name": "Other Flash",
+            "email": "otherflash@example.test",
+            "password": "securepass123",
+        }).status_code, 302)
+        self.assertEqual(self._post(f"/flashcards/{manual_id}/delete", {}, client=other).status_code, 404)
+        self.assertEqual(self._post(f"/flashcards/{manual_id}/delete", {}).status_code, 302)
+        with self.app.app_context():
+            self.assertIsNone(db.session.get(Flashcard, manual_id))
+
 
 if __name__ == "__main__":
     unittest.main()
