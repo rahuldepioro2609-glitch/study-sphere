@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@500;600;700;800&display=swap" rel="stylesheet">
   <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
-  <link href="{{ url_for('static', filename='css/app.css', v='13') }}" rel="stylesheet">
+  <link href="{{ url_for('static', filename='css/app.css', v='15') }}" rel="stylesheet">
 </head>
 <body>
 <header class="topbar" style="padding:0 28px;">
@@ -45,7 +45,7 @@
     <article class="mini-kpi">
       <small>Total Students</small>
       <b>{{ kpis.total_users }}</b>
-      <span>Registered accounts</span>
+      <span>{{ kpis.total_referrals }} referral signup(s)</span>
     </article>
     <article class="mini-kpi">
       <small>Active Pro Users</small>
@@ -89,7 +89,7 @@
         <tr>
           <td><b>{{ item.user_name }}</b><span class="table-sub">{{ item.user_email }}</span></td>
           <td>{{ item.plan_name }}</td>
-          <td><b>₹{{ item.tx.amount }}</b></td>
+          <td><b>₹{{ item.tx.amount }}</b>{% if item.tx.coupon_code %}<span class="table-sub">{{ item.tx.coupon_code }} (-₹{{ item.tx.discount_amount }})</span>{% endif %}</td>
           <td><code>{{ item.tx.gateway_payment_id or '—' }}</code></td>
           <td>{{ item.tx.created_at.strftime('%d %b %Y, %H:%M') }}</td>
           <td>
@@ -158,6 +158,66 @@
       </div>
     </article>
   </div>
+
+  <section class="panel table-panel">
+    <div class="panel-heading">
+      <div><h2>Promo Coupon Codes</h2><p>Create discount codes for festive sales, exam season, or campus ambassadors</p></div>
+    </div>
+    <form method="post" action="{{ url_for('admin.create_coupon') }}" class="admin-coupon-form">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input name="code" type="text" required minlength="3" maxlength="32" placeholder="Code (e.g. EXAM20)" style="text-transform:uppercase;">
+      <select name="discount_type">
+        <option value="percent">Percent (%)</option>
+        <option value="flat">Flat (₹)</option>
+      </select>
+      <input name="discount_value" type="number" min="1" max="500" required placeholder="Value (e.g. 20)">
+      <select name="applicable_plan">
+        <option value="all">All Pro Plans</option>
+        <option value="monthly">Monthly Only</option>
+        <option value="yearly">Yearly Only</option>
+      </select>
+      <input name="max_uses" type="number" min="0" value="0" placeholder="Max uses (0=∞)">
+      <input name="expires_at" type="date" title="Optional expiry date">
+      <button type="submit" class="btn-primary btn-small">+ Create Coupon</button>
+    </form>
+    {% if coupons %}
+    <table class="data-table">
+      <thead>
+        <tr><th>Code</th><th>Discount</th><th>Plan</th><th>Usage</th><th>Expiry</th><th>Status</th><th>Action</th></tr>
+      </thead>
+      <tbody>
+        {% for c in coupons %}
+        <tr>
+          <td><code><b>{{ c.code }}</b></code></td>
+          <td>{{ c.discount_value ~ '%' if c.discount_type == 'percent' else '₹' ~ c.discount_value }} off</td>
+          <td>{{ c.applicable_plan|capitalize }}</td>
+          <td>{{ c.used_count }} / {{ c.max_uses if c.max_uses else '∞' }}</td>
+          <td>{{ c.expires_at.strftime('%d %b %Y') if c.expires_at else 'No expiry' }}</td>
+          <td><span class="status-tag {{ 'completed' if c.is_active else 'weak' }}">{{ 'Active' if c.is_active else 'Paused' }}</span></td>
+          <td>
+            <div class="admin-action-row">
+              <form method="post" action="{{ url_for('admin.toggle_coupon', coupon_id=c.id) }}" class="inline-form">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <button class="btn-small" type="submit">{{ 'Pause' if c.is_active else 'Activate' }}</button>
+              </form>
+              <form method="post" action="{{ url_for('admin.delete_coupon', coupon_id=c.id) }}" class="inline-form" onsubmit="return confirm('Delete coupon {{ c.code }}?');">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <button class="delete-link" type="submit">Delete</button>
+              </form>
+            </div>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    {% else %}
+    <div class="empty-state compact">
+      <span>🏷️</span>
+      <b>No promo coupons yet</b>
+      <small>Create your first code above (e.g. LAUNCH20 for 20% off) to boost UPI conversions.</small>
+    </div>
+    {% endif %}
+  </section>
 
   <section class="panel table-panel">
     <div class="panel-heading">

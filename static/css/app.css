@@ -618,3 +618,31 @@ html[data-theme=dark] .exam-countdown-bar.exam-soon{background:linear-gradient(1
 .exampack-mcq-exp{font-size:12px;background:var(--surface);border:1px solid var(--line);border-radius:9px;padding:9px 12px;color:var(--text)}
 @media(max-width:860px){.exampack-layout,.exampack-mcq-opts{grid-template-columns:1fr}}
 
+/* === Referral & Promo Coupon Codes === */
+.coupon-apply-box{display:grid;gap:6px;margin-bottom:4px}
+.coupon-apply-row{display:flex;gap:8px;align-items:center}
+.coupon-apply-row input{flex:1;min-height:38px;border:1px dashed var(--purple);border-radius:9px;background:var(--surface-2);color:var(--text);padding:7px 11px;font-size:12px;font-weight:700;letter-spacing:.6px;outline:0}
+.coupon-feedback{font-size:11.5px;font-weight:600;padding:7px 11px;border-radius:8px}
+.coupon-feedback.ok{background:#ecfdf5;color:#065f46;border:1px solid #a7f3d0}
+.coupon-feedback.err{background:#fef2f2;color:#b91c1c;border:1px solid #fecaca}
+html[data-theme=dark] .coupon-feedback.ok{background:#064e3b44;color:#6ee7b7;border-color:#065f46}
+html[data-theme=dark] .coupon-feedback.err{background:#7f1d1d44;color:#fca5a5;border-color:#991b1b}
+
+.referral-card{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(260px,.85fr);gap:20px;align-items:center;margin-bottom:18px;background:linear-gradient(125deg,var(--surface),var(--lavender));border:1.5px solid #c7d2fe}
+.referral-card-left h2{font-size:19px;margin:4px 0 6px}
+.referral-card-left p{font-size:12.5px;margin:0 0 14px;line-height:1.55}
+.referral-stats-row{display:flex;gap:16px;flex-wrap:wrap}
+.referral-stats-row>div{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:10px 14px;min-width:120px}
+.referral-stats-row b{display:block;font:800 20px Manrope;color:var(--purple)}
+.referral-stats-row small{font-size:11px;color:var(--muted)}
+.referral-card-right{display:grid;gap:12px;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:16px}
+.referral-code-box small,.referral-link-box small{display:block;font-size:10px;font-weight:700;letter-spacing:.8px;color:var(--muted);margin-bottom:5px}
+.referral-code-row{display:flex;align-items:center;justify-content:space-between;gap:10px;background:var(--surface-2);border:1px dashed var(--purple);border-radius:10px;padding:8px 12px}
+.referral-code-row code{font-size:16px;font-weight:800;letter-spacing:1px;color:var(--purple)}
+.referral-link-box input{width:100%;min-height:36px;border:1px solid var(--line);border-radius:8px;background:var(--surface-2);color:var(--text);padding:6px 10px;font-size:11.5px;margin-bottom:8px}
+.referral-share-actions{display:flex;gap:8px;flex-wrap:wrap}
+
+.admin-coupon-form{display:grid;grid-template-columns:1.2fr .9fr .8fr 1fr .8fr 1fr auto;gap:8px;align-items:center;margin-bottom:14px}
+.admin-coupon-form input,.admin-coupon-form select{min-height:36px;border:1px solid var(--line);border-radius:8px;background:var(--surface-2);color:var(--text);padding:6px 10px;font-size:11.5px;width:100%}
+@media(max-width:960px){.referral-card{grid-template-columns:1fr}.admin-coupon-form{grid-template-columns:repeat(2,minmax(0,1fr))}}
+

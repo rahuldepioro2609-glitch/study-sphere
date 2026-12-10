@@ -30,6 +30,9 @@ class User(UserMixin, db.Model):
     preferred_assistant = db.Column(db.String(30), default="depali", nullable=False)
     exam_name = db.Column(db.String(120), default="", nullable=False)
     next_exam_date = db.Column(db.Date, nullable=True)
+    referral_code = db.Column(db.String(20), unique=True, nullable=True, index=True)
+    referred_by_id = db.Column(db.Integer, db.ForeignKey("user.id", ondelete="SET NULL"), nullable=True, index=True)
+    referral_bonus_days = db.Column(db.Integer, default=0, nullable=False)
     created_at = db.Column(db.DateTime(timezone=True), default=utcnow, nullable=False)
 
     subjects = db.relationship("Subject", back_populates="user", cascade="all, delete-orphan")
@@ -266,6 +269,8 @@ class PaymentTransaction(db.Model):
     gateway_order_id = db.Column(db.String(120), unique=True, nullable=False, index=True)
     gateway_payment_id = db.Column(db.String(120), unique=True, nullable=True, index=True)
     amount = db.Column(db.Integer, nullable=False, default=0)
+    coupon_code = db.Column(db.String(32), nullable=False, default="")
+    discount_amount = db.Column(db.Integer, nullable=False, default=0)
     currency = db.Column(db.String(10), nullable=False, default="INR")
     status = db.Column(db.String(24), nullable=False, default="PENDING", index=True)
     failure_reason = db.Column(db.String(255), nullable=False, default="")
@@ -319,3 +324,27 @@ class ExamPack(db.Model):
 
     user = db.relationship("User", back_populates="exam_packs")
     subject = db.relationship("Subject")
+
+
+class CouponCode(db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    code = db.Column(db.String(32), unique=True, nullable=False, index=True)
+    discount_type = db.Column(db.String(16), nullable=False, default="percent")  # percent | flat
+    discount_value = db.Column(db.Integer, nullable=False, default=10)
+    applicable_plan = db.Column(db.String(20), nullable=False, default="all")  # all | monthly | yearly
+    max_uses = db.Column(db.Integer, nullable=False, default=0)  # 0 = unlimited
+    used_count = db.Column(db.Integer, nullable=False, default=0)
+    expires_at = db.Column(db.Date, nullable=True)
+    is_active = db.Column(db.Boolean, nullable=False, default=True)
+    created_at = db.Column(db.DateTime(timezone=True), default=utcnow, nullable=False)
+
+
+class ReferralLog(db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    referrer_id = db.Column(db.Integer, db.ForeignKey("user.id", ondelete="CASCADE"), nullable=False, index=True)
+    referred_user_id = db.Column(db.Integer, db.ForeignKey("user.id", ondelete="CASCADE"), unique=True, nullable=False, index=True)
+    reward_days = db.Column(db.Integer, nullable=False, default=7)
+    created_at = db.Column(db.DateTime(timezone=True), default=utcnow, nullable=False)
+
+    referrer = db.relationship("User", foreign_keys=[referrer_id])
+    referred_user = db.relationship("User", foreign_keys=[referred_user_id])

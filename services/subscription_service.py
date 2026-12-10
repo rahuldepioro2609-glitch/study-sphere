@@ -1,10 +1,20 @@
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 import json
 import re
+import secrets
+import string
 from urllib.parse import urlencode
 
 from extensions import db
-from models import FeatureUsage, PaymentTransaction, SubscriptionPlan, UserSubscription
+from models import (
+    CouponCode,
+    FeatureUsage,
+    PaymentTransaction,
+    ReferralLog,
+    SubscriptionPlan,
+    User,
+    UserSubscription,
+)
 
 
 DEFAULT_PLANS = [
@@ -57,6 +67,7 @@ DEFAULT_PLANS = [
 FREE_MAX_SUBJECTS = 3
 FREE_FEATURE_TRY_LIMIT = 2
 FREE_DAILY_AI_QUIZZES = FREE_FEATURE_TRY_LIMIT
+REFERRAL_REWARD_DAYS = 7
 
 PRO_FEATURES = {
     "ai_chat": "AI Assistant Chat",
@@ -243,20 +254,136 @@ def is_admin_user(config, user):
     return False
 
 
-def build_upi_intent(config, plan, note_suffix=""):
+def build_upi_intent(config, plan, note_suffix="", amount_override=None):
     upi_id = (config.get("UPI_ID") or "studysphere@upi").strip()
     payee_name = (config.get("UPI_PAYEE_NAME") or "StudySphere").strip()
     note = f"StudySphere {plan.name}"
     if note_suffix:
         note = f"{note} ({note_suffix})"
+    payable = int(amount_override) if amount_override is not None else int(plan.price)
     params = urlencode({
         "pa": upi_id,
         "pn": payee_name,
-        "am": f"{int(plan.price):.2f}",
+        "am": f"{max(1, payable):.2f}",
         "cu": "INR",
         "tn": note[:60],
     })
     return f"upi://pay?{params}"
+
+
+def ensure_user_referral_code(user):
+    """Ensure the user has a unique uppercase referral code like SSRAH4K92."""
+    if getattr(user, "referral_code", None):
+        return user.referral_code
+    prefix = re.sub(r"[^A-Z]", "", (user.name or "USR").upper())[:3] or "USR"
+    alphabet = string.ascii_uppercase + string.digits
+    for _ in range(20):
+        suffix = "".join(secrets.choice(alphabet) for _ in range(4))
+        candidate = f"SS{prefix}{suffix}"
+        if not User.query.filter_by(referral_code=candidate).first():
+            user.referral_code = candidate
+            db.session.commit()
+            return candidate
+    fallback = f"SS{user.id}{secrets.token_hex(2).upper()}"
+    user.referral_code = fallback
+    db.session.commit()
+    return fallback
+
+
+def grant_bonus_pro_days(user_id, days, reason_tag="REFERRAL-BONUS"):
+    """Extend an active Pro subscription or grant a temporary bonus Pro pass."""
+    ensure_default_plans()
+    now = utcnow()
+    active_sub = (
+        UserSubscription.query.filter_by(user_id=user_id, status="ACTIVE")
+        .order_by(UserSubscription.expires_at.desc(), UserSubscription.id.desc())
+        .first()
+    )
+    if active_sub and active_sub.expires_at and _as_utc(active_sub.expires_at) > now:
+        active_sub.expires_at = _as_utc(active_sub.expires_at) + timedelta(days=days)
+        db.session.commit()
+        return active_sub
+
+    plan = SubscriptionPlan.query.filter_by(code="monthly").first()
+    if not plan:
+        return None
+    bonus_sub = UserSubscription(
+        user_id=user_id,
+        plan_id=plan.id,
+        status="ACTIVE",
+        starts_at=now,
+        expires_at=now + timedelta(days=days),
+        payment_id=reason_tag[:120],
+    )
+    db.session.add(bonus_sub)
+    db.session.commit()
+    return bonus_sub
+
+
+def apply_referral_on_signup(new_user, raw_code):
+    """Credit both referrer and new student with REFERRAL_REWARD_DAYS of free Pro."""
+    code = re.sub(r"\s+", "", str(raw_code or "")).upper()
+    if not code:
+        return False, ""
+    referrer = User.query.filter_by(referral_code=code).first()
+    if not referrer or referrer.id == new_user.id:
+        return False, "Referral code not found (account created normally)."
+    if ReferralLog.query.filter_by(referred_user_id=new_user.id).first():
+        return False, "Referral already applied."
+
+    new_user.referred_by_id = referrer.id
+    new_user.referral_bonus_days = (new_user.referral_bonus_days or 0) + REFERRAL_REWARD_DAYS
+    referrer.referral_bonus_days = (referrer.referral_bonus_days or 0) + REFERRAL_REWARD_DAYS
+    db.session.add(ReferralLog(
+        referrer_id=referrer.id,
+        referred_user_id=new_user.id,
+        reward_days=REFERRAL_REWARD_DAYS,
+    ))
+    db.session.commit()
+
+    grant_bonus_pro_days(referrer.id, REFERRAL_REWARD_DAYS, f"REFERRAL-FROM-{new_user.id}")
+    grant_bonus_pro_days(new_user.id, REFERRAL_REWARD_DAYS, f"REFERRAL-WELCOME-{referrer.id}")
+    return True, f"Referral applied! Both you and {referrer.name} unlocked {REFERRAL_REWARD_DAYS} days of StudySphere Pro."
+
+
+def get_referral_summary(user):
+    code = ensure_user_referral_code(user)
+    invited_count = ReferralLog.query.filter_by(referrer_id=user.id).count()
+    return {
+        "code": code,
+        "invited_count": invited_count,
+        "bonus_days": user.referral_bonus_days or 0,
+        "reward_days": REFERRAL_REWARD_DAYS,
+    }
+
+
+def validate_coupon(raw_code, plan):
+    """Validate a promo coupon against a paid plan and return (ok, msg, coupon, discount, final_price)."""
+    if not plan or plan.code not in ("monthly", "yearly") or plan.price <= 0:
+        return False, "Coupons apply only to Monthly or Yearly Pro plans.", None, 0, (plan.price if plan else 0)
+
+    code = re.sub(r"\s+", "", str(raw_code or "")).upper()
+    if not code:
+        return False, "Enter a coupon code to apply.", None, 0, plan.price
+
+    coupon = CouponCode.query.filter_by(code=code).first()
+    if not coupon or not coupon.is_active:
+        return False, "Invalid or inactive coupon code.", None, 0, plan.price
+    if coupon.expires_at and coupon.expires_at < date.today():
+        return False, f"Coupon {coupon.code} has expired.", None, 0, plan.price
+    if coupon.max_uses and coupon.used_count >= coupon.max_uses:
+        return False, f"Coupon {coupon.code} has reached its maximum usage limit.", None, 0, plan.price
+    if coupon.applicable_plan not in ("all", plan.code):
+        return False, f"Coupon {coupon.code} is only valid for the {coupon.applicable_plan.capitalize()} plan.", None, 0, plan.price
+
+    if coupon.discount_type == "flat":
+        discount = min(max(0, coupon.discount_value), max(0, plan.price - 1))
+    else:
+        pct = min(max(1, coupon.discount_value), 90)
+        discount = round(plan.price * pct / 100)
+    final_price = max(1, plan.price - discount)
+    msg = f"Coupon {coupon.code} applied! You save ₹{discount} (Pay ₹{final_price})."
+    return True, msg, coupon, discount, final_price
 
 
 def normalize_utr(raw_utr):
@@ -330,8 +457,8 @@ def get_user_subscription_state(user_id):
     }
 
 
-def submit_upi_utr_payment(user, plan, raw_utr, payer_upi=""):
-    """Record a UPI payment with UTR number for verification."""
+def submit_upi_utr_payment(user, plan, raw_utr, payer_upi="", coupon_code=""):
+    """Record a UPI payment with UTR number (and optional coupon discount) for verification."""
     if not plan or plan.code not in ("monthly", "yearly") or plan.price <= 0:
         return False, "Select a valid paid plan (Monthly or Yearly).", None
 
@@ -342,6 +469,14 @@ def submit_upi_utr_payment(user, plan, raw_utr, payer_upi=""):
     duplicate = PaymentTransaction.query.filter_by(gateway_payment_id=clean_utr).first()
     if duplicate:
         return False, "This UTR number has already been submitted.", None
+
+    applied_coupon = None
+    discount_amount = 0
+    final_amount = plan.price
+    if (coupon_code or "").strip():
+        ok_c, msg_c, applied_coupon, discount_amount, final_amount = validate_coupon(coupon_code, plan)
+        if not ok_c:
+            return False, msg_c, None
 
     now = utcnow()
     order_ref = f"SS-UPI-{user.id}-{int(now.timestamp())}"
@@ -355,21 +490,30 @@ def submit_upi_utr_payment(user, plan, raw_utr, payer_upi=""):
     db.session.add(sub)
     db.session.flush()
 
-    note = f"Payer UPI: {payer_upi.strip()[:80]}" if (payer_upi or "").strip() else "Awaiting UTR verification"
+    note_parts = []
+    if (payer_upi or "").strip():
+        note_parts.append(f"Payer UPI: {payer_upi.strip()[:80]}")
+    if applied_coupon:
+        note_parts.append(f"Coupon: {applied_coupon.code} (-₹{discount_amount})")
+        applied_coupon.used_count = (applied_coupon.used_count or 0) + 1
+    note = " · ".join(note_parts) if note_parts else "Awaiting UTR verification"
+
     tx = PaymentTransaction(
         user_id=user.id,
         subscription_id=sub.id,
         gateway="upi",
         gateway_order_id=order_ref,
         gateway_payment_id=clean_utr,
-        amount=plan.price,
+        amount=final_amount,
+        coupon_code=applied_coupon.code if applied_coupon else "",
+        discount_amount=discount_amount,
         currency="INR",
         status="PENDING",
         failure_reason=note,
     )
     db.session.add(tx)
     db.session.commit()
-    return True, f"UTR {clean_utr} submitted for {plan.name} (₹{plan.price}). Verification pending.", tx
+    return True, f"UTR {clean_utr} submitted for {plan.name} (₹{final_amount}). Verification pending.", tx
 
 
 def verify_upi_transaction(tx_id, approve=True, reason=""):

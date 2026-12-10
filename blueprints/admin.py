@@ -4,11 +4,13 @@ import hmac
 from flask import Blueprint, abort, current_app, flash, redirect, render_template, request, session, url_for
 from sqlalchemy import func
 
-from common import commit_changes
+from common import commit_changes, parse_date
 from extensions import db
 from models import (
+    CouponCode,
     FeatureUsage,
     PaymentTransaction,
+    ReferralLog,
     Subject,
     SubscriptionPlan,
     SupportTicket,
@@ -187,13 +189,15 @@ def index():
             "subjects_count": subject_counts.get(u.id, 0),
         })
 
-    # Support tickets
+    # Support tickets & Coupon codes & Referrals
     tickets = (
         SupportTicket.query.order_by(SupportTicket.created_at.desc())
         .limit(15)
         .all()
     )
     open_tickets = SupportTicket.query.filter_by(status="Open").count()
+    coupons = CouponCode.query.order_by(CouponCode.created_at.desc()).limit(30).all()
+    total_referrals = ReferralLog.query.count()
 
     return render_template(
         "admin.html",
@@ -206,12 +210,14 @@ def index():
             "estimated_mrr": estimated_mrr,
             "conversion_rate": conversion_rate,
             "open_tickets": open_tickets,
+            "total_referrals": total_referrals,
         },
         pending_verifications=pending_verifications,
         mentor_stats=mentor_stats,
         feature_demand=feature_demand,
         users_list=users_list,
         tickets=tickets,
+        coupons=coupons,
     )
 
 
@@ -290,4 +296,80 @@ def resolve_ticket(ticket_id):
     ticket.status = "Resolved"
     commit_changes(user_id=ticket.user_id)
     flash(f"Support ticket #{ticket.id} marked as Resolved.", "success")
+    return redirect(url_for("admin.index"))
+
+
+@bp.post("/coupons/create")
+def create_coupon():
+    _require_ceo_admin_post()
+    code = "".join((request.form.get("code") or "").split()).upper()
+    discount_type = (request.form.get("discount_type") or "percent").strip().lower()
+    applicable_plan = (request.form.get("applicable_plan") or "all").strip().lower()
+    try:
+        discount_value = int(request.form.get("discount_value") or 0)
+        max_uses = max(0, int(request.form.get("max_uses") or 0))
+    except ValueError:
+        flash("Enter valid numeric values for discount and max uses.", "error")
+        return redirect(url_for("admin.index"))
+    expires_raw = (request.form.get("expires_at") or "").strip()
+    expires_at = None
+    if expires_raw:
+        try:
+            expires_at = parse_date(expires_raw, "Expiry date", required=False)
+        except ValueError as exc:
+            flash(str(exc), "error")
+            return redirect(url_for("admin.index"))
+
+    if len(code) < 3 or len(code) > 32 or not code.isalnum():
+        flash("Coupon code must be 3–32 alphanumeric characters (e.g. EXAM20).", "error")
+        return redirect(url_for("admin.index"))
+    if discount_type not in ("percent", "flat"):
+        discount_type = "percent"
+    if applicable_plan not in ("all", "monthly", "yearly"):
+        applicable_plan = "all"
+    if discount_value <= 0 or (discount_type == "percent" and discount_value > 90):
+        flash("Enter a valid discount (1–90% for percent, or >0 for flat INR).", "error")
+        return redirect(url_for("admin.index"))
+    if CouponCode.query.filter_by(code=code).first():
+        flash(f"Coupon code {code} already exists.", "error")
+        return redirect(url_for("admin.index"))
+
+    coupon = CouponCode(
+        code=code,
+        discount_type=discount_type,
+        discount_value=discount_value,
+        applicable_plan=applicable_plan,
+        max_uses=max_uses,
+        expires_at=expires_at,
+        is_active=True,
+    )
+    db.session.add(coupon)
+    commit_changes()
+    flash(f"Promo coupon {code} created!", "success")
+    return redirect(url_for("admin.index"))
+
+
+@bp.post("/coupons/<int:coupon_id>/toggle")
+def toggle_coupon(coupon_id):
+    _require_ceo_admin_post()
+    coupon = db.session.get(CouponCode, coupon_id)
+    if not coupon:
+        abort(404)
+    coupon.is_active = not coupon.is_active
+    commit_changes()
+    state = "activated" if coupon.is_active else "paused"
+    flash(f"Coupon {coupon.code} {state}.", "success")
+    return redirect(url_for("admin.index"))
+
+
+@bp.post("/coupons/<int:coupon_id>/delete")
+def delete_coupon(coupon_id):
+    _require_ceo_admin_post()
+    coupon = db.session.get(CouponCode, coupon_id)
+    if not coupon:
+        abort(404)
+    code = coupon.code
+    db.session.delete(coupon)
+    commit_changes()
+    flash(f"Coupon {code} deleted.", "success")
     return redirect(url_for("admin.index"))

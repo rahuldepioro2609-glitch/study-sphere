@@ -35,9 +35,16 @@ def _ensure_schema_columns():
             ("preferred_assistant", "VARCHAR(30) NOT NULL DEFAULT 'depali'"),
             ("exam_name", "VARCHAR(120) NOT NULL DEFAULT ''"),
             ("next_exam_date", "DATE"),
+            ("referral_code", "VARCHAR(20)"),
+            ("referred_by_id", "INTEGER"),
+            ("referral_bonus_days", "INTEGER NOT NULL DEFAULT 0"),
         ],
         "topic": [
             ("unit_name", "VARCHAR(120) NOT NULL DEFAULT 'Unit 1'"),
+        ],
+        "payment_transaction": [
+            ("coupon_code", "VARCHAR(32) NOT NULL DEFAULT ''"),
+            ("discount_amount", "INTEGER NOT NULL DEFAULT 0"),
         ],
         "test_attempt": [
             ("topic_id", "INTEGER"),

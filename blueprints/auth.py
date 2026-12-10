@@ -37,10 +37,12 @@ def _client_ip():
 def register():
     if current_user.is_authenticated:
         return redirect(url_for("dashboard.index"))
+    prefill_ref = (request.args.get("ref") or request.form.get("referral_code") or "").strip().upper()
     if request.method == "POST":
         name = request.form.get("name", "").strip()
         email = request.form.get("email", "").strip().lower()
         password = request.form.get("password", "")
+        referral_code = (request.form.get("referral_code") or "").strip().upper()
         if len(name) < 2 or len(name) > 100:
             flash("Name must contain 2–100 characters.", "error")
         elif "@" not in email or len(email) > 255:
@@ -50,10 +52,16 @@ def register():
         elif User.query.filter_by(email=email).first():
             flash("An account already exists for that email.", "error")
         else:
+            from services.subscription_service import apply_referral_on_signup, ensure_user_referral_code
             user = User(name=name, email=email)
             user.set_password(password)
             db.session.add(user)
             db.session.commit()
+            ensure_user_referral_code(user)
+            if referral_code:
+                ok_ref, msg_ref = apply_referral_on_signup(user, referral_code)
+                if msg_ref:
+                    flash(msg_ref, "success" if ok_ref else "error")
             login_user(user)
             send_login_email(
                 current_app._get_current_object(),
@@ -64,7 +72,7 @@ def register():
                 is_welcome=True,
             )
             return redirect(url_for("dashboard.index"))
-    return render_template("auth.html", mode="register")
+    return render_template("auth.html", mode="register", prefill_ref=prefill_ref)
 
 
 @bp.route("/login", methods=["GET", "POST"])

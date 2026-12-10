@@ -59,7 +59,11 @@
               </button>
             </div>
           </label>
-          {% if mode == 'login' %}
+          {% if mode == 'register' %}
+          <label>Referral Code (Optional — Get 7 Days Free Pro!)
+            <input name="referral_code" maxlength="20" placeholder="e.g. SSRAH4K92" value="{{ prefill_ref or request.form.get('referral_code', '') }}" style="text-transform:uppercase;">
+          </label>
+          {% else %}
           <label class="remember-row"><input type="checkbox" name="remember"> Keep me signed in</label>
           {% endif %}
           <button class="btn-primary wide auth-submit-btn">{{ 'Create Account' if mode == 'register' else 'Login' }} <span>→</span></button>

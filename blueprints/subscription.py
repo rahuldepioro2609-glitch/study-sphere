@@ -15,9 +15,11 @@ from models import PaymentTransaction, SubscriptionPlan, User
 from services.subscription_service import (
     build_upi_intent,
     ensure_default_plans,
+    get_referral_summary,
     get_user_subscription_state,
     is_admin_user,
     submit_upi_utr_payment,
+    validate_coupon,
     verify_upi_transaction,
 )
 
@@ -86,6 +88,9 @@ def index():
                 "plan_name": plan_name,
             })
 
+    referral_info = get_referral_summary(current_user)
+    referral_link = url_for("auth.register", ref=referral_info["code"], _external=True)
+
     return render_template(
         "subscription.html",
         plans=plan_cards,
@@ -96,7 +101,39 @@ def index():
         upi_plans=upi_plans,
         is_admin=admin_flag,
         pending_verifications=pending_verifications,
+        referral_info=referral_info,
+        referral_link=referral_link,
     )
+
+
+@bp.post("/apply-coupon")
+@login_required
+def apply_coupon():
+    ensure_default_plans()
+    payload = request.get_json(silent=True) or {}
+    plan_code = (payload.get("plan_code") or request.form.get("plan_code") or "yearly").strip().lower()
+    coupon_code = (payload.get("coupon_code") or request.form.get("coupon_code") or "").strip()
+    plan = SubscriptionPlan.query.filter_by(code=plan_code, is_active=True).first()
+    ok, message, coupon, discount, final_price = validate_coupon(coupon_code, plan)
+    if not ok:
+        return jsonify({"valid": False, "error": message}), 400
+    intent = build_upi_intent(
+        current_app.config,
+        plan,
+        note_suffix=f"User {current_user.id} {coupon.code}",
+        amount_override=final_price,
+    )
+    qr_url = f"https://api.qrserver.com/v1/create-qr-code/?size=220x220&margin=10&data={quote(intent, safe='')}"
+    return jsonify({
+        "valid": True,
+        "code": coupon.code,
+        "message": message,
+        "original_price": plan.price,
+        "discount": discount,
+        "final_price": final_price,
+        "intent": intent,
+        "qr_url": qr_url,
+    })
 
 
 @bp.post("/submit-utr")
@@ -107,9 +144,12 @@ def submit_utr():
     plan_code = (payload.get("plan_code") or request.form.get("plan_code") or "").strip().lower()
     utr_number = (payload.get("utr_number") or request.form.get("utr_number") or "").strip()
     payer_upi = (payload.get("payer_upi") or request.form.get("payer_upi") or "").strip()
+    coupon_code = (payload.get("coupon_code") or request.form.get("coupon_code") or "").strip()
 
     plan = SubscriptionPlan.query.filter_by(code=plan_code, is_active=True).first()
-    ok, message, tx = submit_upi_utr_payment(current_user, plan, utr_number, payer_upi=payer_upi)
+    ok, message, tx = submit_upi_utr_payment(
+        current_user, plan, utr_number, payer_upi=payer_upi, coupon_code=coupon_code
+    )
     if request.is_json:
         if not ok:
             return jsonify({"error": message}), 400
@@ -180,9 +220,12 @@ def download_invoice(tx_id):
         Paragraph(f"<b>UPI UTR Number:</b> {tx.gateway_payment_id or '—'}", styles["Normal"]),
         Spacer(1, 16),
     ]
+    desc_label = plan_name
+    if getattr(tx, "coupon_code", ""):
+        desc_label = f"{plan_name} (Coupon {tx.coupon_code}: -INR {tx.discount_amount})"
     rows = [
         ["Description", "Payment Mode", "Status", "Amount"],
-        [plan_name, "UPI (UTR Verified)", tx.status, f"INR {tx.amount}"],
+        [desc_label, "UPI (UTR Verified)", tx.status, f"INR {tx.amount}"],
     ]
     tbl = Table(rows, colWidths=[2.5 * inch, 1.5 * inch, 1.1 * inch, 1.3 * inch])
     tbl.setStyle(TableStyle([

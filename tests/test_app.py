@@ -861,6 +861,117 @@ class StudySphereFlowTests(unittest.TestCase):
         with self.app.app_context():
             self.assertIsNone(db.session.get(ExamPack, pack_id))
 
+    def test_referral_rewards_and_coupon_codes_flow(self):
+        from models import CouponCode, ReferralLog
+        from services.subscription_service import get_user_subscription_state
+
+        # 1. Visit /subscription/ to generate Alex's unique referral code
+        sub_page = self.client.get("/subscription/")
+        self.assertEqual(sub_page.status_code, 200)
+        with self.app.app_context():
+            alex = User.query.filter_by(email="alex@example.test").first()
+            self.assertTrue(bool(alex.referral_code))
+            ref_code = alex.referral_code
+            alex_id = alex.id
+
+        # 2. New student signs up using Alex's referral code -> BOTH get 7 days Pro!
+        friend_client = self.app.test_client()
+        friend_csrf = self._csrf(friend_client, f"/register?ref={ref_code}")
+        reg_resp = friend_client.post("/register", data={
+            "csrf_token": friend_csrf,
+            "name": "Rohan Friend",
+            "email": "rohan@example.test",
+            "password": "securepass123",
+            "referral_code": ref_code,
+        })
+        self.assertEqual(reg_resp.status_code, 302)
+        with self.app.app_context():
+            rohan = User.query.filter_by(email="rohan@example.test").first()
+            self.assertEqual(rohan.referred_by_id, alex_id)
+            self.assertEqual(ReferralLog.query.filter_by(referrer_id=alex_id).count(), 1)
+            self.assertTrue(get_user_subscription_state(alex_id)["is_premium"])
+            self.assertTrue(get_user_subscription_state(rohan.id)["is_premium"])
+
+        # 3. Admin creates a 20% promo coupon (EXAM20)
+        self.app.config["ADMIN_EMAIL"] = "admin@studysphere.in"
+        self.app.config["ADMIN_PASSWORD"] = "AdminPass#2026"
+        admin_client = self.app.test_client()
+        a_csrf = self._csrf(admin_client, "/admin/login")
+        self.assertEqual(admin_client.post("/admin/login", data={
+            "csrf_token": a_csrf,
+            "email": "admin@studysphere.in",
+            "password": "AdminPass#2026",
+        }).status_code, 302)
+        a_csrf = self._csrf(admin_client, "/admin/")
+        self.assertEqual(admin_client.post("/admin/coupons/create", data={
+            "csrf_token": a_csrf,
+            "code": "EXAM20",
+            "discount_type": "percent",
+            "discount_value": "20",
+            "applicable_plan": "yearly",
+            "max_uses": "50",
+        }).status_code, 302)
+        with self.app.app_context():
+            coupon = CouponCode.query.filter_by(code="EXAM20").first()
+            self.assertIsNotNone(coupon)
+            coupon_id = coupon.id
+
+        # 4. Student validates EXAM20 on Yearly (₹600 -> 20% off = ₹480) and fails on Monthly
+        sub_csrf = self._csrf(friend_client, "/subscription/")
+        bad_plan = friend_client.post(
+            "/subscription/apply-coupon",
+            json={"plan_code": "monthly", "coupon_code": "EXAM20"},
+            headers={"X-CSRF-Token": sub_csrf},
+        )
+        self.assertEqual(bad_plan.status_code, 400)
+
+        ok_coupon = friend_client.post(
+            "/subscription/apply-coupon",
+            json={"plan_code": "yearly", "coupon_code": "EXAM20"},
+            headers={"X-CSRF-Token": sub_csrf},
+        )
+        self.assertEqual(ok_coupon.status_code, 200)
+        cdata = ok_coupon.get_json()
+        self.assertTrue(cdata["valid"])
+        self.assertEqual(cdata["discount"], 120)
+        self.assertEqual(cdata["final_price"], 480)
+        self.assertIn("am=480.00", cdata["intent"])
+
+        # 5. Student submits UPI UTR with EXAM20 -> Transaction stores ₹480 & coupon metadata
+        utr_res = friend_client.post(
+            "/subscription/submit-utr",
+            json={"plan_code": "yearly", "utr_number": "778899001122", "coupon_code": "EXAM20"},
+            headers={"X-CSRF-Token": sub_csrf},
+        )
+        self.assertEqual(utr_res.status_code, 200)
+        with self.app.app_context():
+            tx = PaymentTransaction.query.filter_by(gateway_payment_id="778899001122").first()
+            self.assertEqual(tx.amount, 480)
+            self.assertEqual(tx.coupon_code, "EXAM20")
+            self.assertEqual(tx.discount_amount, 120)
+            self.assertEqual(db.session.get(CouponCode, coupon_id).used_count, 1)
+            tx_id = tx.id
+
+        # 6. Admin approves UTR, toggles coupon, and deletes coupon
+        self.assertEqual(admin_client.post(f"/admin/verify/{tx_id}", data={
+            "csrf_token": a_csrf, "action": "approve",
+        }).status_code, 302)
+        inv = friend_client.get(f"/subscription/invoice/{tx_id}.pdf")
+        self.assertEqual(inv.status_code, 200)
+        self.assertTrue(inv.data.startswith(b"%PDF"))
+
+        self.assertEqual(admin_client.post(f"/admin/coupons/{coupon_id}/toggle", data={
+            "csrf_token": a_csrf,
+        }).status_code, 302)
+        with self.app.app_context():
+            self.assertFalse(db.session.get(CouponCode, coupon_id).is_active)
+
+        self.assertEqual(admin_client.post(f"/admin/coupons/{coupon_id}/delete", data={
+            "csrf_token": a_csrf,
+        }).status_code, 302)
+        with self.app.app_context():
+            self.assertIsNone(db.session.get(CouponCode, coupon_id))
+
 
 if __name__ == "__main__":
     unittest.main()

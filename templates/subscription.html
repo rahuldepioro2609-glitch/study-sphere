@@ -121,11 +121,20 @@
     </div>
 
     <div class="upi-utr-box">
-      <h3>Step 2 · Verify Your UPI Payment</h3>
-      <p class="upi-steps-note">After completing the payment in your UPI app, copy the <b>12-digit UTR / Reference Number</b> from your payment receipt and submit it below.</p>
+      <h3>Step 2 · Apply Coupon &amp; Verify UPI Payment</h3>
+      <p class="upi-steps-note">Have a promo coupon? Apply it first so the QR code updates automatically, then enter your <b>12-digit UTR / Reference Number</b> after paying.</p>
+      <div class="coupon-apply-box">
+        <div class="coupon-apply-row">
+          <input id="couponCodeInput" type="text" maxlength="32" placeholder="Promo coupon (e.g. EXAM20)" style="text-transform:uppercase;">
+          <button type="button" id="applyCouponBtn" class="btn-outline btn-small">Apply</button>
+          <button type="button" id="clearCouponBtn" class="btn-outline btn-small" hidden>Remove</button>
+        </div>
+        <div id="couponFeedback" class="coupon-feedback" hidden></div>
+      </div>
       <form id="upiUtrForm" method="post" action="{{ url_for('subscription.submit_utr') }}" class="form-stack">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         <input type="hidden" id="upiPlanInput" name="plan_code" value="yearly">
+        <input type="hidden" id="appliedCouponInput" name="coupon_code" value="">
         <label>Selected Plan
           <input id="upiPlanReadonly" type="text" value="Yearly Premium — ₹600 (365 days)" readonly>
         </label>
@@ -141,6 +150,35 @@
       <div class="upi-verify-note">
         <span>🛡️</span>
         <small>Every UTR is checked against received UPI settlements to prevent duplicates. Once verified, your Premium plan &amp; PDF invoice activate automatically.</small>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="panel referral-card" id="referEarnCard">
+  <div class="referral-card-left">
+    <span class="eyebrow">REFER &amp; EARN FREE PRO</span>
+    <h2>Invite Friends · Both Get {{ referral_info.reward_days }} Days Free Pro 🎁</h2>
+    <p>Share your personal referral link with classmates. When they sign up using your code, <b>both of you instantly unlock {{ referral_info.reward_days }} days of StudySphere Pro</b>!</p>
+    <div class="referral-stats-row">
+      <div><b>{{ referral_info.invited_count }}</b><small>Friends Joined</small></div>
+      <div><b>{{ referral_info.bonus_days }} days</b><small>Bonus Pro Earned</small></div>
+    </div>
+  </div>
+  <div class="referral-card-right">
+    <div class="referral-code-box">
+      <small>YOUR REFERRAL CODE</small>
+      <div class="referral-code-row">
+        <code id="myReferralCode">{{ referral_info.code }}</code>
+        <button type="button" id="copyRefCodeBtn" class="btn-outline btn-small">Copy Code</button>
+      </div>
+    </div>
+    <div class="referral-link-box">
+      <small>SHAREABLE INVITE LINK</small>
+      <input id="myReferralLink" type="text" value="{{ referral_link }}" readonly>
+      <div class="referral-share-actions">
+        <button type="button" id="copyRefLinkBtn" class="btn-primary btn-small">Copy Invite Link</button>
+        <a class="btn-outline btn-small" target="_blank" rel="noopener" href="https://wa.me/?text={{ ('Join me on StudySphere (AI Study Planner, Exam Packs & Mentors) and get 7 days FREE Pro using my link: ' ~ referral_link)|urlencode }}">Share on WhatsApp ↗</a>
       </div>
     </div>
   </div>
@@ -266,6 +304,11 @@
   const planReadonly = document.getElementById("upiPlanReadonly");
   const utrInput = document.getElementById("utrNumberInput");
   const payCard = document.getElementById("upiPayCard");
+  const couponInput = document.getElementById("couponCodeInput");
+  const appliedCouponInput = document.getElementById("appliedCouponInput");
+  const applyCouponBtn = document.getElementById("applyCouponBtn");
+  const clearCouponBtn = document.getElementById("clearCouponBtn");
+  const couponFeedback = document.getElementById("couponFeedback");
 
   function showToast(msg, isError = false) {
     if (!toast) return;
@@ -275,9 +318,17 @@
     window.setTimeout(() => { toast.hidden = true; }, 5000);
   }
 
+  function clearAppliedCoupon(keepInput = false) {
+    if (appliedCouponInput) appliedCouponInput.value = "";
+    if (!keepInput && couponInput) couponInput.value = "";
+    if (clearCouponBtn) clearCouponBtn.hidden = true;
+    if (couponFeedback) { couponFeedback.hidden = true; couponFeedback.textContent = ""; }
+  }
+
   function selectUpiPlan(code, shouldScroll = false) {
     const plan = upiPlans[code] || upiPlans.yearly;
     if (!plan) return;
+    clearAppliedCoupon(true);
     document.querySelectorAll(".upi-plan-pill").forEach((b) => {
       b.classList.toggle("active", b.dataset.upiPlan === plan.code);
     });
@@ -309,6 +360,60 @@
     btn.addEventListener("click", () => selectUpiPlan(btn.dataset.plan, true));
   });
 
+  if (applyCouponBtn && couponInput) {
+    applyCouponBtn.addEventListener("click", async () => {
+      const code = couponInput.value.trim().toUpperCase();
+      const planCode = planInput?.value || "yearly";
+      if (!code) { showToast("Enter a coupon code first.", true); return; }
+      applyCouponBtn.disabled = true;
+      applyCouponBtn.textContent = "Checking…";
+      try {
+        const res = await fetch("/subscription/apply-coupon", {
+          method: "POST",
+          headers: {"Content-Type": "application/json", "X-CSRF-Token": csrf},
+          body: JSON.stringify({plan_code: planCode, coupon_code: code}),
+        });
+        const data = await res.json();
+        if (res.ok && data.valid) {
+          if (appliedCouponInput) appliedCouponInput.value = data.code;
+          if (qrImg) qrImg.src = data.qr_url;
+          if (deepLink) deepLink.href = data.intent;
+          if (amountText) amountText.textContent = `₹${data.final_price}`;
+          const plan = upiPlans[planCode] || upiPlans.yearly;
+          if (planReadonly && plan) {
+            planReadonly.value = `${plan.name} — ₹${data.final_price} (Coupon ${data.code}: -₹${data.discount})`;
+          }
+          if (clearCouponBtn) clearCouponBtn.hidden = false;
+          if (couponFeedback) {
+            couponFeedback.textContent = data.message;
+            couponFeedback.className = "coupon-feedback ok";
+            couponFeedback.hidden = false;
+          }
+          showToast(data.message);
+        } else {
+          clearAppliedCoupon(true);
+          if (couponFeedback) {
+            couponFeedback.textContent = data.error || "Invalid coupon code.";
+            couponFeedback.className = "coupon-feedback err";
+            couponFeedback.hidden = false;
+          }
+        }
+      } catch {
+        showToast("Could not validate coupon right now.", true);
+      } finally {
+        applyCouponBtn.disabled = false;
+        applyCouponBtn.textContent = "Apply";
+      }
+    });
+  }
+  if (clearCouponBtn) {
+    clearCouponBtn.addEventListener("click", () => {
+      selectUpiPlan(planInput?.value || "yearly", false);
+      clearAppliedCoupon(false);
+      showToast("Coupon removed.");
+    });
+  }
+
   const copyBtn = document.getElementById("copyUpiBtn");
   const upiIdEl = document.getElementById("upiIdValue");
   if (copyBtn && upiIdEl) {
@@ -322,6 +427,27 @@
     });
   }
 
+  const copyRefCodeBtn = document.getElementById("copyRefCodeBtn");
+  const myRefCode = document.getElementById("myReferralCode");
+  if (copyRefCodeBtn && myRefCode) {
+    copyRefCodeBtn.addEventListener("click", async () => {
+      try {
+        await navigator.clipboard.writeText(myRefCode.textContent.trim());
+        showToast("Referral code copied! Share it with your friends.");
+      } catch { showToast("Copy failed.", true); }
+    });
+  }
+  const copyRefLinkBtn = document.getElementById("copyRefLinkBtn");
+  const myRefLink = document.getElementById("myReferralLink");
+  if (copyRefLinkBtn && myRefLink) {
+    copyRefLinkBtn.addEventListener("click", async () => {
+      try {
+        await navigator.clipboard.writeText(myRefLink.value.trim());
+        showToast("Invite link copied! Both of you get 7 days free Pro.");
+      } catch { showToast("Copy failed.", true); }
+    });
+  }
+
   const form = document.getElementById("upiUtrForm");
   const submitBtn = document.getElementById("upiSubmitBtn");
   if (form) {
@@ -330,6 +456,7 @@
       const utr = (utrInput?.value || "").trim();
       const planCode = planInput?.value || "yearly";
       const payerUpi = (document.getElementById("payerUpiInput")?.value || "").trim();
+      const couponCode = (appliedCouponInput?.value || "").trim();
       if (!utr) return;
       submitBtn.disabled = true;
       submitBtn.textContent = "Submitting UTR…";
@@ -337,7 +464,7 @@
         const res = await fetch("/subscription/submit-utr", {
           method: "POST",
           headers: {"Content-Type": "application/json", "X-CSRF-Token": csrf},
-          body: JSON.stringify({plan_code: planCode, utr_number: utr, payer_upi: payerUpi}),
+          body: JSON.stringify({plan_code: planCode, utr_number: utr, payer_upi: payerUpi, coupon_code: couponCode}),
         });
         const data = await res.json();
         if (res.ok && data.success) {
