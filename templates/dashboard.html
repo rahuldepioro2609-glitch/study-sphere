@@ -259,6 +259,35 @@
   </article>
 </div>
 
+<section class="panel xp-panel">
+  <div class="xp-head">
+    <div>
+      <div class="eyebrow">SCHOLAR PROGRESSION &amp; BADGES</div>
+      <h2>Level {{ data.xp.level }} · {{ data.xp.title }}</h2>
+      <p><b>{{ data.xp.total }} XP</b> earned · {{ data.xp.unlocked_count }} / {{ data.xp.badges|length }} badges unlocked</p>
+    </div>
+    <div class="xp-bar-box">
+      <div class="xp-bar-meta">
+        <span>Next level target</span>
+        <b>{{ data.xp.total }} / {{ data.xp.next_xp }} XP</b>
+      </div>
+      <div class="progress-track"><span style="width:{{ data.xp.pct }}%;background:linear-gradient(90deg,#7c3aed,#10b981);"></span></div>
+    </div>
+  </div>
+  <div class="xp-badges-grid">
+    {% for b in data.xp.badges %}
+    <div class="xp-badge-card {{ 'unlocked' if b.unlocked else 'locked' }}">
+      <span class="xp-badge-icon">{{ b.icon }}</span>
+      <div>
+        <b>{{ b.name }}</b>
+        <small>{{ b.desc }}</small>
+      </div>
+      <span class="xp-badge-state">{{ '✓' if b.unlocked else '🔒' }}</span>
+    </div>
+    {% endfor %}
+  </div>
+</section>
+
 <div class="dash-feature-strip">
   <div class="dash-strip-items">
     <span>🧠 Smart Learning</span>

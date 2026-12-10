@@ -682,3 +682,81 @@ html[data-theme=dark] .coupon-feedback.err{background:#7f1d1d44;color:#fca5a5;bo
 @media(max-width:960px){.fc-forms-grid{grid-template-columns:1fr}.fc-library-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:600px){.fc-library-grid,.fc-rate-bar{grid-template-columns:1fr}.fc-card-text{font-size:17px}}
 
+/* === Royal Animated Peacock Auth Page === */
+.auth-royal-wrap{background:radial-gradient(circle at 18% 18%,#c7d2fe 0,transparent 42%),radial-gradient(circle at 82% 85%,#ccfbf1 0,transparent 42%),linear-gradient(135deg,#eef2ff 0%,#f8fafc 100%)}
+.auth-royal-card{width:min(100%,1020px);min-height:620px;box-shadow:0 32px 90px rgba(15,23,42,.18)}
+.auth-peacock-pane{background:radial-gradient(circle at 50% 34%,#1e3a8a 0%,#131842 52%,#0b1026 100%);padding:28px 32px;gap:14px}
+.auth-aurora-orb{position:absolute;border-radius:50%;filter:blur(46px);pointer-events:none;z-index:0}
+.auth-aurora-orb.orb-1{width:280px;height:280px;background:rgba(45,212,191,.24);top:-60px;right:-70px;animation:auroraFloat 7s ease-in-out infinite alternate}
+.auth-aurora-orb.orb-2{width:260px;height:260px;background:rgba(139,92,246,.28);bottom:-70px;left:-60px;animation:auroraFloat 9s ease-in-out infinite alternate-reverse}
+@keyframes auroraFloat{0%{transform:translate(0,0) scale(1)}100%{transform:translate(18px,-16px) scale(1.12)}}
+
+.auth-sparkles{position:absolute;inset:0;pointer-events:none;z-index:1;overflow:hidden}
+.auth-sparkles span{position:absolute;width:6px;height:6px;border-radius:50%;background:radial-gradient(circle,#fef08a,#facc15 65%,transparent);box-shadow:0 0 12px #facc15;opacity:0;animation:sparkleDrift 4.8s ease-in-out infinite}
+.auth-sparkles span:nth-child(1){left:14%;top:28%;animation-delay:0s}
+.auth-sparkles span:nth-child(2){left:84%;top:22%;animation-delay:.9s}
+.auth-sparkles span:nth-child(3){left:24%;top:56%;animation-delay:1.8s}
+.auth-sparkles span:nth-child(4){left:76%;top:52%;animation-delay:2.6s}
+.auth-sparkles span:nth-child(5){left:48%;top:16%;animation-delay:3.3s}
+.auth-sparkles span:nth-child(6){left:62%;top:38%;animation-delay:1.3s}
+@keyframes sparkleDrift{0%,100%{opacity:0;transform:translateY(8px) scale(.5)}45%{opacity:.95;transform:translateY(-10px) scale(1.15)}80%{opacity:.4;transform:translateY(-18px) scale(.8)}}
+
+.peacock-stage{position:relative;z-index:2;width:100%;max-width:340px;margin:2px auto -6px;transition:transform .45s cubic-bezier(.22,.9,.32,1)}
+.peacock-stage:hover,.peacock-stage.peacock-excited{transform:scale(1.05)}
+.peacock-svg{width:100%;height:auto;display:block;filter:drop-shadow(0 16px 28px rgba(2,6,23,.45))}
+.peacock-fan{transform-origin:180px 198px;animation:peacockFanSway 5.6s ease-in-out infinite}
+.peacock-stage.peacock-excited .peacock-fan{animation:peacockFanSway 2.8s ease-in-out infinite}
+@keyframes peacockFanSway{0%,100%{transform:rotate(-2.4deg) scale(1)}50%{transform:rotate(2.4deg) scale(1.035)}}
+.peacock-inner-fan{transform-origin:180px 202px;animation:peacockInnerSway 4.2s ease-in-out infinite}
+@keyframes peacockInnerSway{0%,100%{transform:rotate(1.6deg) scale(1)}50%{transform:rotate(-1.6deg) scale(1.04)}}
+.feather-eye{animation:featherEyeGlow 3.2s ease-in-out infinite}
+.feather-2 .feather-eye,.feather-6 .feather-eye{animation-delay:.6s}
+.feather-3 .feather-eye,.feather-7 .feather-eye{animation-delay:1.2s}
+.feather-4 .feather-eye,.feather-8 .feather-eye{animation-delay:1.8s}
+@keyframes featherEyeGlow{0%,100%{opacity:.88}50%{opacity:1;filter:brightness(1.18)}}
+.peacock-head-group{transform-origin:180px 170px;animation:peacockHeadBob 3.8s ease-in-out infinite}
+@keyframes peacockHeadBob{0%,100%{transform:translateY(0) rotate(-1.5deg)}50%{transform:translateY(-3.5px) rotate(2deg)}}
+.peacock-crest{transform-origin:180px 104px;animation:peacockCrestWave 2.6s ease-in-out infinite}
+@keyframes peacockCrestWave{0%,100%{transform:rotate(-3deg)}50%{transform:rotate(3.5deg)}}
+.peacock-eyes{transform-origin:180px 116px;animation:peacockBlink 5s ease-in-out infinite}
+@keyframes peacockBlink{0%,92%,100%{transform:scaleY(1)}96%{transform:scaleY(.12)}}
+.peacock-wing-l{transform-origin:160px 196px;animation:wingBreathL 4s ease-in-out infinite}
+.peacock-wing-r{transform-origin:200px 196px;animation:wingBreathR 4s ease-in-out infinite}
+@keyframes wingBreathL{0%,100%{transform:rotate(0)}50%{transform:rotate(-4deg)}}
+@keyframes wingBreathR{0%,100%{transform:rotate(0)}50%{transform:rotate(4deg)}}
+
+.auth-peacock-copy{margin:0}
+.auth-peacock-copy h1{font-size:30px;margin-bottom:8px}
+.auth-peacock-copy h1 span{background:linear-gradient(90deg,#5eead4,#facc15);-webkit-background-clip:text;background-clip:text;color:transparent}
+.auth-peacock-copy p{font-size:12.5px;margin-bottom:14px;max-width:380px}
+.auth-welcome-badge{display:inline-flex;align-items:center;gap:6px;margin:0 auto 10px;padding:5px 12px;border-radius:99px;background:#eef2ff;color:#4f46e5;font-size:11px;font-weight:800;width:fit-content}
+.auth-form-body{display:flex;flex-direction:column}
+.auth-form-body input:focus{border-color:#6366f1;box-shadow:0 0 0 3px rgba(99,102,241,.16);background:#fff}
+.pw-strength-wrap{display:grid;gap:4px;margin-top:4px}
+.pw-strength-bar{height:5px;border-radius:99px;background:#e2e8f0;overflow:hidden}
+.pw-strength-bar span{display:block;height:100%;width:20%;border-radius:inherit;transition:width .25s,background .25s}
+.pw-strength-wrap small{font-size:10.5px;color:#64748b;font-weight:600}
+.auth-form-footer-note{margin-top:18px;padding-top:14px;border-top:1px solid #f1f5f9;display:flex;align-items:center;justify-content:space-between;font-size:11px;color:#64748b}
+.auth-form-footer-note a{color:#4f46e5;font-weight:700}
+
+/* === Scholar XP Level & Achievement Badges === */
+.xp-panel{margin-top:18px;background:linear-gradient(120deg,var(--surface),var(--lavender));border:1px solid #c7d2fe}
+.xp-head{display:flex;align-items:center;justify-content:space-between;gap:20px;flex-wrap:wrap;margin-bottom:16px}
+.xp-head h2{font-size:19px;margin:2px 0 3px}
+.xp-head p{margin:0;font-size:12px}
+.xp-bar-box{min-width:240px;flex:1;max-width:360px}
+.xp-bar-meta{display:flex;justify-content:space-between;font-size:11px;color:var(--muted);margin-bottom:6px}
+.xp-bar-meta b{color:var(--purple)}
+.xp-badges-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.xp-badge-card{display:flex;align-items:center;gap:10px;padding:11px 13px;border-radius:12px;border:1px solid var(--line);background:var(--surface);transition:transform .16s}
+.xp-badge-card.unlocked{border-color:#a7f3d0;background:var(--surface);box-shadow:0 6px 16px rgba(16,185,129,.08)}
+.xp-badge-card.locked{opacity:.62;filter:grayscale(.55)}
+.xp-badge-icon{width:36px;height:36px;border-radius:10px;background:var(--lavender);display:grid;place-items:center;font-size:18px;flex-shrink:0}
+.xp-badge-card.unlocked .xp-badge-icon{background:#ecfdf5}
+.xp-badge-card b{display:block;font-size:12.5px;color:var(--text)}
+.xp-badge-card small{display:block;font-size:10.5px;color:var(--muted)}
+.xp-badge-state{margin-left:auto;font-size:12px;font-weight:800;color:#059669}
+.xp-badge-card.locked .xp-badge-state{color:var(--muted)}
+@media(max-width:860px){.xp-badges-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:560px){.xp-badges-grid{grid-template-columns:1fr}}
+

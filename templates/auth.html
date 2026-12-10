@@ -1,51 +1,162 @@
 {% extends "base.html" %}
 {% block title %}{{ 'Create your account' if mode == 'register' else 'Sign in' }}{% endblock %}
 {% block public_content %}
-<div class="auth-split-wrap">
-  <div class="auth-split-card">
-    <div class="auth-hero-pane">
-      <div class="auth-hero-shapes"><span></span><span></span></div>
+<div class="auth-split-wrap auth-royal-wrap">
+  <div class="auth-split-card auth-royal-card">
+    <div class="auth-hero-pane auth-peacock-pane">
+      <div class="auth-aurora-orb orb-1"></div>
+      <div class="auth-aurora-orb orb-2"></div>
+      <div class="auth-sparkles" aria-hidden="true">
+        <span></span><span></span><span></span><span></span><span></span><span></span>
+      </div>
+
       <a class="auth-brand-pill" href="{{ url_for('home') }}">
         <span class="brand-mark-sm">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 10v6M2 10l10-5 10 5-10 5z"/><path d="M6 12v5c3 3 9 3 12 0v-5"/></svg>
         </span>
         <b>StudySphere</b>
       </a>
-      <div class="auth-hero-copy">
-        <h1>Learn, Grow,<br>and Succeed</h1>
-        <p>Plan your study, analyze weak topics with smart recommendations, and build deep focus habits every day.</p>
+
+      <!-- Animated Royal Peacock in Motion -->
+      <div class="peacock-stage" id="peacockStage" aria-hidden="true">
+        <svg class="peacock-svg" viewBox="0 0 360 270" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <radialGradient id="tailGlow" cx="50%" cy="62%" r="55%">
+              <stop offset="0%" stop-color="#2dd4bf" stop-opacity="0.32"/>
+              <stop offset="55%" stop-color="#6366f1" stop-opacity="0.16"/>
+              <stop offset="100%" stop-color="#0f172a" stop-opacity="0"/>
+            </radialGradient>
+            <linearGradient id="featherStem" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#14b8a6"/>
+              <stop offset="55%" stop-color="#059669"/>
+              <stop offset="100%" stop-color="#1e3a8a"/>
+            </linearGradient>
+            <linearGradient id="peacockBodyGrad" x1="0.2" y1="0" x2="0.8" y2="1">
+              <stop offset="0%" stop-color="#38bdf8"/>
+              <stop offset="45%" stop-color="#2563eb"/>
+              <stop offset="100%" stop-color="#1e1b4b"/>
+            </linearGradient>
+            <linearGradient id="wingGrad" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stop-color="#2dd4bf"/>
+              <stop offset="50%" stop-color="#0284c7"/>
+              <stop offset="100%" stop-color="#4f46e5"/>
+            </linearGradient>
+            <radialGradient id="eyeGold" cx="50%" cy="50%" r="50%">
+              <stop offset="0%" stop-color="#1e1b4b"/>
+              <stop offset="42%" stop-color="#0ea5e9"/>
+              <stop offset="72%" stop-color="#34d399"/>
+              <stop offset="100%" stop-color="#facc15"/>
+            </radialGradient>
+          </defs>
+
+          <!-- Ambient Aura behind Peacock -->
+          <ellipse cx="180" cy="155" rx="158" ry="112" fill="url(#tailGlow)"/>
+
+          <!-- Animated Fan of 9 Royal Feathers -->
+          <g class="peacock-fan">
+            {% set angles = [-68, -51, -34, -17, 0, 17, 34, 51, 68] %}
+            {% for deg in angles %}
+            <g class="peacock-feather feather-{{ loop.index }}" transform="rotate({{ deg }} 180 198)">
+              <path d="M180 198 C165 148, 162 86, 180 34 C198 86, 195 148, 180 198 Z" fill="url(#featherStem)" opacity="0.88"/>
+              <line x1="180" y1="196" x2="180" y2="48" stroke="#99f6e4" stroke-width="1.4" stroke-opacity="0.7"/>
+              <!-- Ocellus (Peacock Eye) -->
+              <ellipse class="feather-eye" cx="180" cy="54" rx="13" ry="17" fill="url(#eyeGold)"/>
+              <ellipse cx="180" cy="56" rx="6.5" ry="9" fill="#1d4ed8"/>
+              <circle cx="180" cy="58" r="3.6" fill="#0f172a"/>
+              <circle cx="178.5" cy="56" r="1.2" fill="#f8fafc"/>
+            </g>
+            {% endfor %}
+          </g>
+
+          <!-- Inner Shimmering Plume Layer -->
+          <g class="peacock-inner-fan">
+            {% for deg in [-42, -21, 0, 21, 42] %}
+            <g transform="rotate({{ deg }} 180 202)">
+              <path d="M180 202 C170 165, 169 124, 180 92 C191 124, 190 165, 180 202 Z" fill="#10b981" opacity="0.52"/>
+              <ellipse cx="180" cy="106" rx="8" ry="11" fill="#facc15" opacity="0.85"/>
+              <ellipse cx="180" cy="108" rx="4.5" ry="6.5" fill="#2563eb"/>
+            </g>
+            {% endfor %}
+          </g>
+
+          <!-- Peacock Torso & Wing -->
+          <g class="peacock-body-group">
+            <!-- Ground Reflection -->
+            <ellipse cx="180" cy="242" rx="68" ry="10" fill="#020617" opacity="0.38"/>
+            <!-- Legs -->
+            <path d="M170 222 L166 240 M166 240 L158 242 M166 240 L172 243" stroke="#fbbf24" stroke-width="2.6" stroke-linecap="round"/>
+            <path d="M190 222 L194 240 M194 240 L188 243 M194 240 L202 242" stroke="#fbbf24" stroke-width="2.6" stroke-linecap="round"/>
+            <!-- Torso -->
+            <ellipse cx="180" cy="196" rx="28" ry="34" fill="url(#peacockBodyGrad)"/>
+            <!-- Shimmering Wings -->
+            <path class="peacock-wing-l" d="M153 186 C140 198, 146 220, 168 224 C162 208, 160 195, 153 186 Z" fill="url(#wingGrad)"/>
+            <path class="peacock-wing-r" d="M207 186 C220 198, 214 220, 192 224 C198 208, 200 195, 207 186 Z" fill="url(#wingGrad)"/>
+            <!-- Neck & Head (Gentle Bobbing Motion) -->
+            <g class="peacock-head-group">
+              <path d="M170 174 C168 150, 171 132, 180 122 C189 132, 192 150, 190 174 Z" fill="url(#peacockBodyGrad)"/>
+              <circle cx="180" cy="118" r="14" fill="#2563eb"/>
+              <!-- White cheek accent -->
+              <path d="M174 119 Q180 124 186 119" stroke="#e0f2fe" stroke-width="2" stroke-linecap="round" opacity="0.8"/>
+              <!-- Golden Beak -->
+              <path d="M180 121 L185 129 L175 129 Z" fill="#facc15"/>
+              <!-- Eyes with gentle blink -->
+              <g class="peacock-eyes">
+                <circle cx="174.5" cy="116" r="2.2" fill="#0f172a"/>
+                <circle cx="175" cy="115.3" r="0.8" fill="#ffffff"/>
+                <circle cx="185.5" cy="116" r="2.2" fill="#0f172a"/>
+                <circle cx="186" cy="115.3" r="0.8" fill="#ffffff"/>
+              </g>
+              <!-- Royal Crown Crest (3 feather plumes) -->
+              <g class="peacock-crest">
+                <line x1="176" y1="106" x2="170" y2="92" stroke="#38bdf8" stroke-width="1.8" stroke-linecap="round"/>
+                <circle cx="169" cy="90" r="3" fill="#facc15"/>
+                <line x1="180" y1="104" x2="180" y2="87" stroke="#38bdf8" stroke-width="1.8" stroke-linecap="round"/>
+                <circle cx="180" cy="85" r="3.4" fill="#34d399"/>
+                <line x1="184" y1="106" x2="190" y2="92" stroke="#38bdf8" stroke-width="1.8" stroke-linecap="round"/>
+                <circle cx="191" cy="90" r="3" fill="#facc15"/>
+              </g>
+            </g>
+          </g>
+        </svg>
+      </div>
+
+      <div class="auth-hero-copy auth-peacock-copy">
+        <h1>Learn, Grow,<br>and <span>Shine Bright</span></h1>
+        <p>Your AI-powered student workspace with 4 personal AI mentors, PDF Exam Packs, 3D Flashcards, and deep focus analytics.</p>
         <div class="auth-hero-chips">
-          <span>✦ AI Study Planner</span>
-          <span>◔ Smart Marks Engine</span>
-          <span>♧ Forest Focus Mode</span>
+          <span>✦ 4 AI Mentors</span>
+          <span>📄 AI Exam Packs</span>
+          <span>🗂️ 3D Flashcards</span>
+          <span>🔥 XP &amp; Streaks</span>
         </div>
       </div>
-      <div class="auth-hero-foot">B.Tech Study &amp; Performance Workspace</div>
+      <div class="auth-hero-foot">StudySphere · Plan · Learn · Grow</div>
     </div>
 
     <div class="auth-form-pane">
       <div class="auth-pane-top">
-        <a class="auth-back-link" href="{{ url_for('home') }}">← go to website</a>
+        <a class="auth-back-link" href="{{ url_for('home') }}">← Back to home</a>
         <div class="auth-top-switch">
           {% if mode == 'register' %}
             <span>Already a member?</span>
             <a class="auth-pill-btn" href="{{ url_for('auth.login') }}">Sign In</a>
           {% else %}
-            <span>Don't have an account?</span>
-            <a class="auth-pill-btn" href="{{ url_for('auth.register') }}">Register</a>
+            <span>New to StudySphere?</span>
+            <a class="auth-pill-btn" href="{{ url_for('auth.register') }}">Register Free</a>
           {% endif %}
         </div>
       </div>
 
       <div class="auth-form-body">
-        <h1>{{ 'Create Your Account' if mode == 'register' else 'Sign In to Your Account' }}</h1>
-        <p>{{ 'Start organizing your subjects, goals, and study schedule.' if mode == 'register' else 'Access your dashboard and continue your learning journey.' }}</p>
+        <div class="auth-welcome-badge">{{ '🎓 Free Student Account' if mode == 'register' else '✨ Welcome Back' }}</div>
+        <h1>{{ 'Create Your Account' if mode == 'register' else 'Sign In to StudySphere' }}</h1>
+        <p>{{ 'Unlock AI Exam Packs, 3D Flashcards, and your personal AI mentor in seconds.' if mode == 'register' else 'Continue your streak, review flashcards, and stay ahead of your exams.' }}</p>
 
-        <form method="post" class="form-stack">
+        <form method="post" class="form-stack" id="authMainForm">
           <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
           {% if mode == 'register' %}
           <label>Full name
-            <input name="name" autocomplete="name" required minlength="2" maxlength="100" placeholder="Your sweet name" value="{{ request.form.get('name', '') }}">
+            <input name="name" autocomplete="name" required minlength="2" maxlength="100" placeholder="e.g. Rahul Dhakad" value="{{ request.form.get('name', '') }}">
           </label>
           {% endif %}
           <label>Email address
@@ -58,6 +169,12 @@
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
               </button>
             </div>
+            {% if mode == 'register' %}
+            <div class="pw-strength-wrap" id="pwStrengthWrap" hidden>
+              <div class="pw-strength-bar"><span id="pwStrengthFill"></span></div>
+              <small id="pwStrengthText"></small>
+            </div>
+            {% endif %}
           </label>
           {% if mode == 'register' %}
           <label>Referral Code (Optional — Get 7 Days Free Pro!)
@@ -66,10 +183,48 @@
           {% else %}
           <label class="remember-row"><input type="checkbox" name="remember"> Keep me signed in</label>
           {% endif %}
-          <button class="btn-primary wide auth-submit-btn">{{ 'Create Account' if mode == 'register' else 'Login' }} <span>→</span></button>
+          <button class="btn-primary wide auth-submit-btn">{{ 'Create Free Account' if mode == 'register' else 'Sign In' }} <span>→</span></button>
         </form>
+
+        <div class="auth-form-footer-note">
+          <span>🔒 Encrypted &amp; Secure</span>
+          {% if mode == 'login' %}
+          <a href="{{ url_for('admin.login') }}">Admin Login →</a>
+          {% endif %}
+        </div>
       </div>
     </div>
   </div>
 </div>
+<script>
+(() => {
+  const stage = document.getElementById("peacockStage");
+  const form = document.getElementById("authMainForm");
+  if (stage && form) {
+    form.addEventListener("focusin", () => stage.classList.add("peacock-excited"));
+    form.addEventListener("focusout", () => stage.classList.remove("peacock-excited"));
+  }
+  const pw = document.getElementById("authPassword");
+  const wrap = document.getElementById("pwStrengthWrap");
+  const fill = document.getElementById("pwStrengthFill");
+  const txt = document.getElementById("pwStrengthText");
+  if (pw && wrap && fill && txt) {
+    pw.addEventListener("input", () => {
+      const v = pw.value || "";
+      if (!v) { wrap.hidden = true; return; }
+      wrap.hidden = false;
+      let score = 0;
+      if (v.length >= 8) score++;
+      if (/[A-Z]/.test(v) && /[a-z]/.test(v)) score++;
+      if (/\d/.test(v)) score++;
+      if (/[^A-Za-z0-9]/.test(v)) score++;
+      const labels = ["Too short", "Weak", "Good", "Strong", "Excellent"];
+      const colors = ["#ef4444", "#f59e0b", "#3b82f6", "#10b981", "#059669"];
+      fill.style.width = `${Math.max(18, score * 25)}%`;
+      fill.style.background = colors[score];
+      txt.textContent = `Password strength: ${labels[score]}`;
+    });
+  }
+})();
+</script>
 {% endblock %}

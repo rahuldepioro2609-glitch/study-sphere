@@ -4,8 +4,21 @@ from flask import Blueprint, flash, redirect, render_template, request, url_for
 from flask_login import current_user, login_required
 from sqlalchemy import case
 from common import commit_changes, parse_date
-from extensions import cache
-from models import FocusSession, Mark, StudyPlan, Subject, Task, TestAttempt, Topic, TopicMastery
+from extensions import cache, db
+from models import (
+    ExamPack,
+    Flashcard,
+    FocusSession,
+    Mark,
+    ReferralLog,
+    StudyPlan,
+    Subject,
+    Task,
+    TestAttempt,
+    Topic,
+    TopicMastery,
+    User,
+)
 
 bp = Blueprint("dashboard", __name__)
 
@@ -84,6 +97,55 @@ def dashboard_data(user_id):
 
     labels = [(today - timedelta(days=i)).strftime("%a") for i in range(6, -1, -1)]
     focus_rows = db_weekly_focus(user_id, today)
+
+    # Study XP Level & Achievement Badges
+    user_obj = db.session.get(User, user_id)
+    streak_days = getattr(user_obj, "streak_count", 0) or 0
+    quiz_count = TestAttempt.query.filter(
+        TestAttempt.user_id == user_id,
+        TestAttempt.category != "In Progress",
+    ).count()
+    exam_pack_count = ExamPack.query.filter_by(user_id=user_id).count()
+    mastered_cards = Flashcard.query.filter_by(user_id=user_id, mastery_level="Mastered").count()
+    referral_count = ReferralLog.query.filter_by(referrer_id=user_id).count()
+
+    xp = (
+        completed * 25
+        + len(all_sessions) * 15
+        + quiz_count * 30
+        + exam_pack_count * 40
+        + mastered_cards * 10
+        + streak_days * 20
+        + referral_count * 100
+    )
+    level_titles = [
+        (0, 1, "Novice Scholar"),
+        (100, 2, "Focused Explorer"),
+        (250, 3, "Consistent Learner"),
+        (500, 4, "Exam Strategist"),
+        (900, 5, "Campus Achiever"),
+        (1500, 6, "Honor Roll Topper"),
+        (2500, 7, "StudySphere Grandmaster"),
+    ]
+    level_num, level_name, next_xp = 1, "Novice Scholar", 100
+    prev_xp = 0
+    for idx_lv, (threshold, lv, title_lv) in enumerate(level_titles):
+        if xp >= threshold:
+            level_num, level_name, prev_xp = lv, title_lv, threshold
+            next_xp = level_titles[idx_lv + 1][0] if idx_lv + 1 < len(level_titles) else threshold + 1000
+    span = max(1, next_xp - prev_xp)
+    xp_pct = min(100, round(((xp - prev_xp) / span) * 100))
+
+    badges = [
+        {"icon": "🔥", "name": "Streak Starter", "desc": "3+ day streak", "unlocked": streak_days >= 3},
+        {"icon": "🎯", "name": "Deep Focus Monk", "desc": "1+ hour focused", "unlocked": total_focus_mins >= 60},
+        {"icon": "⚡", "name": "Quiz Ace", "desc": "Complete an AI quiz", "unlocked": quiz_count >= 1},
+        {"icon": "📄", "name": "PDF Ninja", "desc": "Create an Exam Pack", "unlocked": exam_pack_count >= 1},
+        {"icon": "🗂️", "name": "Memory Master", "desc": "Master 3+ flashcards", "unlocked": mastered_cards >= 3},
+        {"icon": "🎁", "name": "Ambassador", "desc": "Refer a classmate", "unlocked": referral_count >= 1},
+    ]
+    unlocked_count = sum(1 for b in badges if b["unlocked"])
+
     return {
         "subjects": subjects, "average": avg, "mark_count": len(marks),
         "completed": completed, "total_topics": total_topics, "pending": pending,
@@ -93,6 +155,15 @@ def dashboard_data(user_id):
         "total_focus_hours": total_focus_hours,
         "weak_names": weak_names,
         "activity": activity[:4],
+        "xp": {
+            "total": xp,
+            "level": level_num,
+            "title": level_name,
+            "next_xp": next_xp,
+            "pct": xp_pct,
+            "unlocked_count": unlocked_count,
+            "badges": badges,
+        },
     }
 
 
