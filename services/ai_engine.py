@@ -65,7 +65,7 @@ def _call_gemini_json(prompt, timeout=18):
         except urllib.error.HTTPError as exc:
             body = exc.read().decode("utf-8", errors="ignore")[:200]
             print(f"[Gemini JSON Error] model={model} status={exc.code} body={body}", flush=True)
-            if exc.code in (404, 429):
+            if exc.code in (404, 429, 500, 503):
                 continue
             return None
         except (urllib.error.URLError, KeyError, ValueError, TypeError, json.JSONDecodeError) as exc:
@@ -483,7 +483,7 @@ def _call_gemini_chat(system_instruction, history_messages, user_message, timeou
         except urllib.error.HTTPError as exc:
             body = exc.read().decode("utf-8", errors="ignore")[:200]
             print(f"[Depali Gemini Error] model={model} status={exc.code} body={body}", flush=True)
-            if exc.code in (404, 429):
+            if exc.code in (404, 429, 500, 503):
                 continue
             return None
         except (urllib.error.URLError, KeyError, ValueError, TypeError, json.JSONDecodeError) as exc:
