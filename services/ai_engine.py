@@ -531,8 +531,8 @@ AI_ASSISTANTS = [
     },
     {
         "key": "depali",
-        "name": "Depali",
-        "title": "Depali AI Assistant",
+        "name": "Deepali",
+        "title": "Deepali AI Assistant",
         "role": "Concept Clarity & Daily Study Partner",
         "tagline": "Your all-round Gemini mentor for syllabus, quizzes & daily goals",
         "avatar": "/static/images/assistants/depali.png",
@@ -550,7 +550,7 @@ def get_assistant_profile(key=None):
 
 
 def ask_depali_assistant(user_message, student_context, history=None, assistant_key="depali"):
-    """StudySphere AI Assistant (Rushda, Priyanka, Deepika, Depali) powered by Google Gemini."""
+    """StudySphere AI Assistant (Rushda, Priyanka, Deepika, Deepali) powered by Google Gemini."""
     mentor = get_assistant_profile(assistant_key)
     m_name = mentor["name"]
     m_title = mentor["title"]

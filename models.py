@@ -220,7 +220,7 @@ class AssistantMessage(db.Model):
     user_id = db.Column(db.Integer, db.ForeignKey("user.id", ondelete="CASCADE"), nullable=False, index=True)
     role = db.Column(db.String(20), nullable=False, default="user")
     content = db.Column(db.Text, nullable=False)
-    source = db.Column(db.String(40), nullable=False, default="Depali AI")
+    source = db.Column(db.String(40), nullable=False, default="Deepali AI")
     created_at = db.Column(db.DateTime(timezone=True), default=utcnow, nullable=False)
 
     user = db.relationship("User", back_populates="assistant_messages")

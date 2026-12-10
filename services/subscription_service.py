@@ -30,7 +30,7 @@ DEFAULT_PLANS = [
         "duration_days": 30,
         "features": [
             "Unlimited subjects & topics",
-            "Unlimited AI Assistant (Rushda, Priyanka, Deepika, Depali)",
+            "Unlimited AI Assistant (Rushda, Priyanka, Deepika, Deepali)",
             "Unlimited AI Quizzes & Weak Topic Analysis",
             "Unlimited AI Study Plan Generator",
             "Unlimited PDF Reports & Smart Syllabus Import",

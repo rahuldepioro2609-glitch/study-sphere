@@ -311,7 +311,7 @@ function initFocusTimer(config) {
   const drawerForm = document.getElementById("depaliDrawerForm");
   const drawerInput = document.getElementById("depaliDrawerInput");
   let activeKey = widgetRoot?.dataset.activeKey || "depali";
-  let activeName = widgetRoot?.dataset.activeName || "Depali";
+  let activeName = widgetRoot?.dataset.activeName || "Deepali";
   let loadedHistory = false;
 
   function formatChatText(raw) {

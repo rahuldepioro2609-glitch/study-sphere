@@ -221,7 +221,7 @@ def command_search():
     mentor = get_assistant_profile(getattr(current_user, "preferred_assistant", "depali"))
     pages = [
         {"type": "Page", "title": "Dashboard", "subtitle": "Overview & KPIs", "url": url_for("dashboard.index")},
-        {"type": "Page", "title": f"Your AI Assistant ({mentor['name']})", "subtitle": "Switch between Rushda, Priyanka, Deepika & Depali", "url": url_for("assistant.index")},
+        {"type": "Page", "title": f"Your AI Assistant ({mentor['name']})", "subtitle": "Switch between Rushda, Priyanka, Deepika & Deepali", "url": url_for("assistant.index")},
         {"type": "Page", "title": "AI Tests & Quizzes", "subtitle": "Generate topic-wise Gemini quizzes", "url": url_for("ai_test.index")},
         {"type": "Page", "title": "Smart Syllabus Tracker", "subtitle": "Import syllabus & track completion", "url": url_for("syllabus.index")},
         {"type": "Page", "title": "AI Study Planner", "subtitle": "Daily, Weekly & Monthly schedule", "url": url_for("planner.index")},

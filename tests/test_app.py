@@ -408,35 +408,35 @@ class StudySphereFlowTests(unittest.TestCase):
         token = self._csrf(self.client, "/assistant/")
         chat_resp = self.client.post(
             "/assistant/chat",
-            json={"message": "Hi Depali, what should I study today?"},
+            json={"message": "Hi Deepali, what should I study today?"},
             headers={"X-CSRF-Token": token},
         )
         self.assertEqual(chat_resp.status_code, 200)
         data = chat_resp.get_json()
-        self.assertIn("Depali", data["reply"])
-        self.assertIn("Depali", data["source"])
+        self.assertIn("Deepali", data["reply"])
+        self.assertIn("Deepali", data["source"])
 
         hist = self.client.get("/assistant/history").get_json()
         self.assertEqual(len(hist["messages"]), 2)
 
         save_resp = self.client.post(
             "/assistant/save-note",
-            json={"title": "Depali Plan", "content": data["reply"]},
+            json={"title": "Deepali Plan", "content": data["reply"]},
             headers={"X-CSRF-Token": token},
         )
         self.assertEqual(save_resp.status_code, 200)
         with self.app.app_context():
-            self.assertIsNotNone(StickyNote.query.filter_by(title="Depali Plan").first())
+            self.assertIsNotNone(StickyNote.query.filter_by(title="Deepali Plan").first())
 
-        search_resp = self.client.get("/assistant/search?q=depali").get_json()
-        self.assertTrue(any("Depali" in r["title"] for r in search_resp["results"]))
+        search_resp = self.client.get("/assistant/search?q=deepali").get_json()
+        self.assertTrue(any("Deepali" in r["title"] for r in search_resp["results"]))
 
         clear_resp = self._post("/assistant/clear", {})
         self.assertEqual(clear_resp.status_code, 302)
         self.assertEqual(len(self.client.get("/assistant/history").get_json()["messages"]), 0)
 
         # Switching active AI assistant to Rushda, Priyanka, Deepika works
-        for key, expected_name in (("rushda", "Rushda"), ("priyanka", "Priyanka"), ("deepika", "Deepika"), ("depali", "Depali")):
+        for key, expected_name in (("rushda", "Rushda"), ("priyanka", "Priyanka"), ("deepika", "Deepika"), ("depali", "Deepali")):
             sel = self.client.post(
                 "/assistant/select",
                 json={"assistant_key": key},
