@@ -170,6 +170,8 @@ def reschedule(plan_id):
 @bp.post("/generate")
 @login_required
 def generate():
+    from services.subscription_service import check_and_consume_feature
+
     require_csrf()
     topics = Topic.query.filter_by(user_id=current_user.id).filter(
         Topic.status != "Completed"
@@ -189,6 +191,13 @@ def generate():
     except ValueError as exc:
         flash(str(exc), "error")
         return redirect(url_for("planner.index"))
+
+    allowed, limit_msg, _ = check_and_consume_feature(
+        current_user.id, "ai_planner", "AI Study Plan Generator"
+    )
+    if not allowed:
+        flash(limit_msg, "error")
+        return redirect(url_for("planner.index", upgrade="1"))
 
     period = request.form.get("period", "Weekly").title()
     if period not in {"Daily", "Weekly", "Monthly"}:

@@ -96,15 +96,24 @@ def create_app(test_config=None):
     def inject_template_values():
         from services.ai_engine import AI_ASSISTANTS, get_assistant_profile
         sub_state = None
+        feature_limits = None
         active_assistant = get_assistant_profile("depali")
         if current_user.is_authenticated:
-            from services.subscription_service import get_user_subscription_state
+            from services.subscription_service import (
+                get_feature_limits_summary,
+                get_user_subscription_state,
+            )
             sub_state = get_user_subscription_state(current_user.id)
+            feature_limits = get_feature_limits_summary(
+                current_user.id,
+                is_premium=sub_state["is_premium"],
+            )
             active_assistant = get_assistant_profile(getattr(current_user, "preferred_assistant", "depali"))
         return {
             "csrf_token": csrf_token,
             "current_year": date.today().year,
             "global_sub": sub_state,
+            "feature_limits": feature_limits,
             "active_assistant": active_assistant,
             "ai_assistants": AI_ASSISTANTS,
         }

@@ -4,7 +4,7 @@ import re
 from urllib.parse import urlencode
 
 from extensions import db
-from models import PaymentTransaction, SubscriptionPlan, UserSubscription
+from models import FeatureUsage, PaymentTransaction, SubscriptionPlan, UserSubscription
 
 
 DEFAULT_PLANS = [
@@ -15,12 +15,11 @@ DEFAULT_PLANS = [
         "billing_interval": "forever",
         "duration_days": 0,
         "features": [
-            "Basic dashboard",
+            "Basic dashboard & progress tracking",
             "Up to 3 subjects",
-            "Limited study planner",
-            "Basic notes & to-do",
-            "Limited AI quizzes (5/day)",
-            "Basic progress tracking",
+            "2 free tries per Pro feature (AI Chat, Quiz, Planner, PDF Reports, Syllabus Import)",
+            "Notes, To-Do & Focus Mode",
+            "Upgrade anytime via UPI for unlimited access",
         ],
     },
     {
@@ -31,11 +30,11 @@ DEFAULT_PLANS = [
         "duration_days": 30,
         "features": [
             "Unlimited subjects & topics",
-            "AI Quiz & Weak Topic Analysis",
-            "Advanced Analytics",
-            "Unlimited Focus Mode",
-            "PDF Reports",
-            "Priority AI Support (Depali AI)",
+            "Unlimited AI Assistant (Rushda, Priyanka, Deepika, Depali)",
+            "Unlimited AI Quizzes & Weak Topic Analysis",
+            "Unlimited AI Study Plan Generator",
+            "Unlimited PDF Reports & Smart Syllabus Import",
+            "Priority Support & Full Analytics",
         ],
     },
     {
@@ -46,17 +45,26 @@ DEFAULT_PLANS = [
         "duration_days": 365,
         "features": [
             "Everything in Monthly Premium",
-            "AI Study Plan Generator",
-            "Unlimited AI Quizzes",
-            "Detailed PDF Reports & Invoices",
-            "Advanced Insights",
+            "Save ₹840/year (just ₹50/month)",
+            "Unlimited AI Quizzes & 4 AI Mentors",
+            "Unlimited PDF Reports & UPI Receipts",
+            "Advanced Insights & Weak-Topic Revision",
             "Early Access to New Features",
         ],
     },
 ]
 
 FREE_MAX_SUBJECTS = 3
-FREE_DAILY_AI_QUIZZES = 5
+FREE_FEATURE_TRY_LIMIT = 2
+FREE_DAILY_AI_QUIZZES = FREE_FEATURE_TRY_LIMIT
+
+PRO_FEATURES = {
+    "ai_chat": "AI Assistant Chat",
+    "ai_quiz": "AI Quiz Generator",
+    "ai_planner": "AI Study Plan Generator",
+    "pdf_report": "PDF Study Reports",
+    "syllabus_import": "Smart Syllabus AI Import",
+}
 
 
 def utcnow():
@@ -75,6 +83,7 @@ def ensure_default_plans():
     changed = False
     for spec in DEFAULT_PLANS:
         plan = SubscriptionPlan.query.filter_by(code=spec["code"]).first()
+        encoded_features = json.dumps(spec["features"])
         if not plan:
             plan = SubscriptionPlan(
                 code=spec["code"],
@@ -82,7 +91,7 @@ def ensure_default_plans():
                 price=spec["price"],
                 billing_interval=spec["billing_interval"],
                 duration_days=spec["duration_days"],
-                features_json=json.dumps(spec["features"]),
+                features_json=encoded_features,
                 is_active=True,
             )
             db.session.add(plan)
@@ -93,15 +102,132 @@ def ensure_default_plans():
                 or plan.duration_days != spec["duration_days"]
                 or plan.billing_interval != spec["billing_interval"]
                 or plan.name != spec["name"]
+                or plan.features_json != encoded_features
             ):
                 plan.name = spec["name"]
                 plan.price = spec["price"]
                 plan.billing_interval = spec["billing_interval"]
                 plan.duration_days = spec["duration_days"]
-                plan.features_json = json.dumps(spec["features"])
+                plan.features_json = encoded_features
                 changed = True
     if changed:
         db.session.commit()
+
+
+def get_feature_usage_status(user_id, feature_key, is_premium=None):
+    """Return current usage and remaining free tries for a Pro feature."""
+    if is_premium is None:
+        is_premium = get_user_subscription_state(user_id)["is_premium"]
+    label = PRO_FEATURES.get(feature_key, feature_key.replace("_", " ").title())
+    if is_premium:
+        return {
+            "feature_key": feature_key,
+            "label": label,
+            "is_premium": True,
+            "used": 0,
+            "limit": None,
+            "remaining": None,
+            "exhausted": False,
+        }
+    row = FeatureUsage.query.filter_by(user_id=user_id, feature_key=feature_key).first()
+    used = row.usage_count if row else 0
+    remaining = max(0, FREE_FEATURE_TRY_LIMIT - used)
+    return {
+        "feature_key": feature_key,
+        "label": label,
+        "is_premium": False,
+        "used": used,
+        "limit": FREE_FEATURE_TRY_LIMIT,
+        "remaining": remaining,
+        "exhausted": used >= FREE_FEATURE_TRY_LIMIT,
+    }
+
+
+def get_feature_limits_summary(user_id, is_premium=None):
+    """Return usage summary dictionary for all Pro features (used by templates)."""
+    if is_premium is None:
+        is_premium = get_user_subscription_state(user_id)["is_premium"]
+    if is_premium:
+        return {
+            key: {
+                "feature_key": key,
+                "label": label,
+                "is_premium": True,
+                "used": 0,
+                "limit": None,
+                "remaining": None,
+                "exhausted": False,
+            }
+            for key, label in PRO_FEATURES.items()
+        }
+    rows = FeatureUsage.query.filter_by(user_id=user_id).all()
+    counts = {r.feature_key: r.usage_count for r in rows}
+    summary = {}
+    for key, label in PRO_FEATURES.items():
+        used = counts.get(key, 0)
+        summary[key] = {
+            "feature_key": key,
+            "label": label,
+            "is_premium": False,
+            "used": used,
+            "limit": FREE_FEATURE_TRY_LIMIT,
+            "remaining": max(0, FREE_FEATURE_TRY_LIMIT - used),
+            "exhausted": used >= FREE_FEATURE_TRY_LIMIT,
+        }
+    return summary
+
+
+def check_and_consume_feature(user_id, feature_key, label=None):
+    """Allow up to FREE_FEATURE_TRY_LIMIT (2) free uses per account; unlimited for Pro."""
+    sub_state = get_user_subscription_state(user_id)
+    feature_label = label or PRO_FEATURES.get(feature_key, feature_key.replace("_", " ").title())
+    if sub_state["is_premium"]:
+        return True, None, {
+            "feature_key": feature_key,
+            "label": feature_label,
+            "is_premium": True,
+            "used": 0,
+            "limit": None,
+            "remaining": None,
+            "exhausted": False,
+        }
+
+    row = FeatureUsage.query.filter_by(user_id=user_id, feature_key=feature_key).first()
+    used = row.usage_count if row else 0
+    if used >= FREE_FEATURE_TRY_LIMIT:
+        status = {
+            "feature_key": feature_key,
+            "label": feature_label,
+            "is_premium": False,
+            "used": used,
+            "limit": FREE_FEATURE_TRY_LIMIT,
+            "remaining": 0,
+            "exhausted": True,
+        }
+        msg = (
+            f"You've used your {FREE_FEATURE_TRY_LIMIT} free tries for {feature_label}. "
+            "Upgrade to StudySphere Pro for unlimited access!"
+        )
+        return False, msg, status
+
+    if not row:
+        row = FeatureUsage(user_id=user_id, feature_key=feature_key, usage_count=1)
+        db.session.add(row)
+    else:
+        row.usage_count += 1
+    db.session.commit()
+
+    new_used = row.usage_count
+    status = {
+        "feature_key": feature_key,
+        "label": feature_label,
+        "is_premium": False,
+        "used": new_used,
+        "limit": FREE_FEATURE_TRY_LIMIT,
+        "remaining": max(0, FREE_FEATURE_TRY_LIMIT - new_used),
+        "exhausted": new_used >= FREE_FEATURE_TRY_LIMIT,
+    }
+    return True, None, status
 
 
 def is_admin_user(config, user):

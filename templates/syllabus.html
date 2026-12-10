@@ -65,6 +65,16 @@
       <h2>Smart Syllabus Import (AI Auto-Divide)</h2>
       <p>Upload or paste your complete syllabus to automatically divide it into units, chapters, and clickable topics.</p>
     </div>
+    {% if feature_limits %}
+      {% set imp_lim = feature_limits.syllabus_import %}
+      {% if imp_lim.is_premium %}
+      <span class="pill pale-green">👑 Pro Unlimited</span>
+      {% else %}
+      <button type="button" class="pill {{ 'pale-green' if imp_lim.remaining > 0 else '' }}" data-open-upgrade style="border:0;cursor:pointer;{% if imp_lim.remaining == 0 %}background:#fef2f2;color:#dc2626;{% endif %}">
+        {{ imp_lim.remaining }}/{{ imp_lim.limit }} free imports left · Upgrade
+      </button>
+      {% endif %}
+    {% endif %}
   </div>
   {% if subjects %}
     <form method="post" action="{{ url_for('syllabus.import_syllabus') }}" enctype="multipart/form-data" class="form-grid">

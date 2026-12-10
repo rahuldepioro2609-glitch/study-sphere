@@ -190,6 +190,16 @@
     <p>Generate topic-wise or subject-wise quizzes (5, 10, or 20 questions) with Easy/Medium/Hard difficulty and automatic revision.</p>
   </div>
   <div class="heading-actions">
+    {% if feature_limits %}
+      {% set quiz_lim = feature_limits.ai_quiz %}
+      {% if quiz_lim.is_premium %}
+      <span class="pill pale-green">👑 Pro Unlimited</span>
+      {% else %}
+      <button type="button" class="pill {{ 'pale-green' if quiz_lim.remaining > 0 else '' }}" data-open-upgrade style="border:0;cursor:pointer;{% if quiz_lim.remaining == 0 %}background:#fef2f2;color:#dc2626;{% endif %}">
+        {{ quiz_lim.remaining }}/{{ quiz_lim.limit }} free quizzes left · Upgrade
+      </button>
+      {% endif %}
+    {% endif %}
     <a class="btn-outline" href="{{ url_for('syllabus.index') }}">Pick Topic from Syllabus →</a>
   </div>
 </div>

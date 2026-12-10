@@ -8,6 +8,16 @@
     <p>Live performance snapshot and print-ready PDF reports generated from your StudySphere records.</p>
   </div>
   <div class="heading-actions">
+    {% if feature_limits %}
+      {% set rep_lim = feature_limits.pdf_report %}
+      {% if rep_lim.is_premium %}
+      <span class="pill pale-green">👑 Pro Unlimited</span>
+      {% else %}
+      <button type="button" class="pill {{ 'pale-green' if rep_lim.remaining > 0 else '' }}" data-open-upgrade style="border:0;cursor:pointer;{% if rep_lim.remaining == 0 %}background:#fef2f2;color:#dc2626;{% endif %}">
+        {{ rep_lim.remaining }}/{{ rep_lim.limit }} free PDFs left · Upgrade
+      </button>
+      {% endif %}
+    {% endif %}
     <a class="btn-outline" href="{{ url_for('analytics.index') }}">Open Analytics</a>
     <a class="btn-primary" href="{{ url_for('reports.download', report_type='academic') }}">
       <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>

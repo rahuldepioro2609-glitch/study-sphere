@@ -3,7 +3,19 @@
 {% block content %}
 <div class="page-heading"><div><div class="eyebrow">MAKE TIME FOR WHAT MATTERS</div><h1>Study planner</h1><p>Build a steady rhythm and give every topic its own time.</p></div><div class="heading-actions"><form method="post" action="{{ url_for('planner.generate') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn-outline">✦ Quick Generate Plan</button></form><a class="btn-primary" href="#add-session">+ Add session</a></div></div>
 <section class="panel form-panel">
-  <div class="panel-heading"><div><h2>AI Smart Study Plan Generator</h2><p>Auto-schedule remaining syllabus &amp; weak topics using your available hours and exam date.</p></div></div>
+  <div class="panel-heading">
+    <div><h2>AI Smart Study Plan Generator</h2><p>Auto-schedule remaining syllabus &amp; weak topics using your available hours and exam date.</p></div>
+    {% if feature_limits %}
+      {% set plan_lim = feature_limits.ai_planner %}
+      {% if plan_lim.is_premium %}
+      <span class="pill pale-green">👑 Pro Unlimited</span>
+      {% else %}
+      <button type="button" class="pill {{ 'pale-green' if plan_lim.remaining > 0 else '' }}" data-open-upgrade style="border:0;cursor:pointer;{% if plan_lim.remaining == 0 %}background:#fef2f2;color:#dc2626;{% endif %}">
+        {{ plan_lim.remaining }}/{{ plan_lim.limit }} free AI plans left · Upgrade
+      </button>
+      {% endif %}
+    {% endif %}
+  </div>
   <form method="post" action="{{ url_for('planner.generate') }}" class="form-grid">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     <label>Available hours / day<input name="available_hours" type="number" min="0.5" max="16" step="0.5" value="{{ current_user.daily_study_goal_hours }}"></label>

@@ -428,6 +428,9 @@ function initFocusTimer(config) {
       const data = await res.json();
       typing?.remove();
       renderWidgetBubble("assistant", res.ok ? data.reply : (data.error || "Could not get a reply."));
+      if (res.status === 402 || data.upgrade_required) {
+        openUpgrade();
+      }
     } catch {
       typing?.remove();
       renderWidgetBubble("assistant", "Network error. Please try again.");
@@ -479,6 +482,7 @@ function initFocusTimer(config) {
   const upgradeClose = document.getElementById("upgradeClose");
   function openUpgrade() { if (upgradeModal) upgradeModal.hidden = false; }
   function closeUpgrade() { if (upgradeModal) upgradeModal.hidden = true; }
+  window.openStudySphereUpgrade = openUpgrade;
   upgradeClose?.addEventListener("click", closeUpgrade);
   upgradeModal?.addEventListener("click", (e) => { if (e.target === upgradeModal) closeUpgrade(); });
   document.querySelectorAll("[data-open-upgrade]").forEach((el) => el.addEventListener("click", openUpgrade));

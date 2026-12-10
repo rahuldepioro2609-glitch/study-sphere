@@ -182,11 +182,15 @@ class StudySphereFlowTests(unittest.TestCase):
         self.assertEqual(focus_response.json["success"], True)
         self.assertEqual(self.client.get("/focus/").status_code, 200)
         self.assertEqual(self.client.get("/analytics/").status_code, 200)
-        for report in ("academic", "weak-topics", "monthly", "weekly", "syllabus"):
+        for report in ("academic", "weak-topics"):
             pdf = self.client.get(f"/reports/{report}.pdf")
             self.assertEqual(pdf.status_code, 200, report)
             self.assertEqual(pdf.mimetype, "application/pdf")
             self.assertTrue(pdf.data.startswith(b"%PDF"))
+        # 3rd PDF download on Free plan redirects to upgrade modal
+        third_pdf = self.client.get("/reports/monthly.pdf", follow_redirects=False)
+        self.assertEqual(third_pdf.status_code, 302)
+        self.assertIn("upgrade=1", third_pdf.headers["Location"])
 
         # A second account cannot read or mutate the first account's records.
         other_client = self.app.test_client()
@@ -550,6 +554,118 @@ class StudySphereFlowTests(unittest.TestCase):
         self.assertEqual(self._post("/subscription/cancel", {}).status_code, 302)
         with self.app.app_context():
             self.assertEqual(db.session.get(PaymentTransaction, tx_id).subscription.status, "CANCELLED")
+
+    def test_two_use_freemium_limits_and_pro_unlock(self):
+        self.app.config["ADMIN_EMAIL"] = "alex@example.test"
+        self.assertEqual(self._post("/syllabus/subjects/add", {
+            "name": "Operating Systems", "code": "CS302", "color": "#6366f1", "target_percentage": "80",
+        }).status_code, 302)
+        with self.app.app_context():
+            subject_id = Subject.query.filter_by(name="Operating Systems").first().id
+
+        # 1. Smart Syllabus AI Import: 2 free uses allowed, 3rd triggers upgrade
+        for idx in range(2):
+            resp = self._post("/syllabus/import", {
+                "subject_id": str(subject_id),
+                "syllabus_text": f"Unit {idx + 1}: Core OS\n- Process Scheduling {idx + 1}\n- Deadlocks {idx + 1}",
+            })
+            self.assertEqual(resp.status_code, 302)
+            self.assertNotIn("upgrade=1", resp.headers["Location"])
+        third_import = self._post("/syllabus/import", {
+            "subject_id": str(subject_id),
+            "syllabus_text": "Unit 3: Memory\n- Paging",
+        })
+        self.assertEqual(third_import.status_code, 302)
+        self.assertIn("upgrade=1", third_import.headers["Location"])
+
+        # 2. AI Assistant Chat: 2 free messages allowed, 3rd returns 402 upgrade_required
+        token = self._csrf(self.client, "/assistant/")
+        for idx in range(2):
+            chat_resp = self.client.post(
+                "/assistant/chat",
+                json={"message": f"Free question {idx + 1}"},
+                headers={"X-CSRF-Token": token},
+            )
+            self.assertEqual(chat_resp.status_code, 200)
+        third_chat = self.client.post(
+            "/assistant/chat",
+            json={"message": "Third question should prompt upgrade"},
+            headers={"X-CSRF-Token": token},
+        )
+        self.assertEqual(third_chat.status_code, 402)
+        self.assertTrue(third_chat.get_json()["upgrade_required"])
+
+        # 3. AI Quiz Generator: 2 free quizzes allowed, 3rd redirects to upgrade
+        for _ in range(2):
+            q_resp = self._post("/tests/generate", {
+                "subject_id": str(subject_id), "count": "5", "difficulty": "Easy", "question_type": "MCQ",
+            })
+            self.assertEqual(q_resp.status_code, 302)
+            self.assertNotIn("upgrade=1", q_resp.headers["Location"])
+        third_quiz = self._post("/tests/generate", {
+            "subject_id": str(subject_id), "count": "5", "difficulty": "Easy", "question_type": "MCQ",
+        })
+        self.assertEqual(third_quiz.status_code, 302)
+        self.assertIn("upgrade=1", third_quiz.headers["Location"])
+
+        # 4. AI Study Plan Generator: 2 free plans allowed, 3rd redirects to upgrade
+        for _ in range(2):
+            p_resp = self._post("/planner/generate", {"available_hours": "2", "period": "Weekly"})
+            self.assertEqual(p_resp.status_code, 302)
+            self.assertNotIn("upgrade=1", p_resp.headers["Location"])
+        third_plan = self._post("/planner/generate", {"available_hours": "2", "period": "Weekly"})
+        self.assertEqual(third_plan.status_code, 302)
+        self.assertIn("upgrade=1", third_plan.headers["Location"])
+
+        # 5. PDF Reports: 2 free downloads allowed, 3rd redirects to upgrade
+        for rep in ("academic", "syllabus"):
+            r_resp = self.client.get(f"/reports/{rep}.pdf")
+            self.assertEqual(r_resp.status_code, 200)
+        third_rep = self.client.get("/reports/weekly.pdf", follow_redirects=False)
+        self.assertEqual(third_rep.status_code, 302)
+        self.assertIn("upgrade=1", third_rep.headers["Location"])
+
+        # Activate Monthly Pro via UPI UTR + Admin Approval -> ALL 5 features unlock unlimited!
+        sub_token = self._csrf(self.client, "/subscription/")
+        utr_resp = self.client.post(
+            "/subscription/submit-utr",
+            json={"plan_code": "monthly", "utr_number": "556677889900"},
+            headers={"X-CSRF-Token": sub_token},
+        )
+        self.assertEqual(utr_resp.status_code, 200)
+        with self.app.app_context():
+            tx_id = PaymentTransaction.query.filter_by(gateway_payment_id="556677889900").first().id
+        self.assertEqual(self._post(f"/subscription/admin/verify/{tx_id}", {"action": "approve"}).status_code, 302)
+
+        # Verify unlimited unlock across all 5 features
+        pro_chat = self.client.post(
+            "/assistant/chat",
+            json={"message": "Unlimited Pro question!"},
+            headers={"X-CSRF-Token": self._csrf(self.client, "/assistant/")},
+        )
+        self.assertEqual(pro_chat.status_code, 200)
+
+        pro_quiz = self._post("/tests/generate", {
+            "subject_id": str(subject_id), "count": "5", "difficulty": "Medium", "question_type": "MCQ",
+        })
+        self.assertEqual(pro_quiz.status_code, 302)
+        self.assertNotIn("upgrade=1", pro_quiz.headers["Location"])
+
+        pro_plan = self._post("/planner/generate", {"available_hours": "3", "period": "Daily"})
+        self.assertEqual(pro_plan.status_code, 302)
+        self.assertNotIn("upgrade=1", pro_plan.headers["Location"])
+
+        pro_import = self._post("/syllabus/import", {
+            "subject_id": str(subject_id),
+            "syllabus_text": "Unit 4: Virtual Memory\n- Demand Paging",
+        })
+        self.assertEqual(pro_import.status_code, 302)
+        self.assertNotIn("upgrade=1", pro_import.headers["Location"])
+
+        for rep in ("academic", "weak-topics", "monthly", "weekly", "syllabus"):
+            pro_pdf = self.client.get(f"/reports/{rep}.pdf")
+            self.assertEqual(pro_pdf.status_code, 200, rep)
+            self.assertTrue(pro_pdf.data.startswith(b"%PDF"))
 
 
 if __name__ == "__main__":

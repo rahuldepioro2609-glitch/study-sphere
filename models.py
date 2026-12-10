@@ -44,6 +44,7 @@ class User(UserMixin, db.Model):
     subscriptions = db.relationship("UserSubscription", back_populates="user", cascade="all, delete-orphan")
     transactions = db.relationship("PaymentTransaction", back_populates="user", cascade="all, delete-orphan")
     support_tickets = db.relationship("SupportTicket", back_populates="user", cascade="all, delete-orphan")
+    feature_usages = db.relationship("FeatureUsage", back_populates="user", cascade="all, delete-orphan")
 
     def set_password(self, password):
         self.password_hash = generate_password_hash(password)
@@ -282,3 +283,17 @@ class SupportTicket(db.Model):
     created_at = db.Column(db.DateTime(timezone=True), default=utcnow, nullable=False)
 
     user = db.relationship("User", back_populates="support_tickets")
+
+
+class FeatureUsage(db.Model):
+    __table_args__ = (
+        db.UniqueConstraint("user_id", "feature_key", name="uq_feature_usage_user_feature"),
+    )
+
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey("user.id", ondelete="CASCADE"), nullable=False, index=True)
+    feature_key = db.Column(db.String(40), nullable=False, index=True)
+    usage_count = db.Column(db.Integer, nullable=False, default=0)
+    updated_at = db.Column(db.DateTime(timezone=True), default=utcnow, onupdate=utcnow, nullable=False)
+
+    user = db.relationship("User", back_populates="feature_usages")

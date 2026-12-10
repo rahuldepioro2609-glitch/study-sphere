@@ -1,7 +1,7 @@
 from datetime import date, timedelta
 from io import BytesIO
 
-from flask import Blueprint, abort, make_response, render_template
+from flask import Blueprint, abort, flash, make_response, redirect, render_template, url_for
 from flask_login import current_user, login_required
 from reportlab.graphics.charts.barcharts import VerticalBarChart
 from reportlab.graphics.shapes import Drawing, String
@@ -200,8 +200,16 @@ def build_summary_chart(labels, values):
 @bp.get("/<string:report_type>.pdf")
 @login_required
 def download(report_type):
+    from services.subscription_service import check_and_consume_feature
+
     if report_type not in REPORTS:
         abort(404)
+    allowed, limit_msg, _ = check_and_consume_feature(
+        current_user.id, "pdf_report", "PDF Study Reports"
+    )
+    if not allowed:
+        flash(limit_msg, "error")
+        return redirect(url_for("reports.index", upgrade="1"))
     user_id = current_user.id
     subjects = Subject.query.filter_by(user_id=user_id).order_by(Subject.name).all()
     marks = Mark.query.filter_by(user_id=user_id).order_by(Mark.exam_date).all()

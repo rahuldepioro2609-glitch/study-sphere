@@ -105,6 +105,8 @@ def delete_subject(subject_id):
 @bp.post("/import")
 @login_required
 def import_syllabus():
+    from services.subscription_service import check_and_consume_feature
+
     require_csrf()
     try:
         subject = owned_subject(request.form.get("subject_id", type=int))
@@ -116,6 +118,13 @@ def import_syllabus():
                 raw_text = f"{raw_text}\n{file_text}".strip() if raw_text else file_text
         if not raw_text:
             raise ValueError("Paste your syllabus text or upload a text/markdown file.")
+
+        allowed, limit_msg, _ = check_and_consume_feature(
+            current_user.id, "syllabus_import", "Smart Syllabus AI Import"
+        )
+        if not allowed:
+            flash(limit_msg, "error")
+            return redirect(url_for("syllabus.index", upgrade="1"))
 
         units, source = parse_syllabus_text(subject.name, raw_text)
         existing_titles = {

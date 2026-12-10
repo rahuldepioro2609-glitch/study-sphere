@@ -8,6 +8,16 @@
     <p>Choose your favorite StudySphere AI mentor — synced with your syllabus, weak topics, and study goals.</p>
   </div>
   <div class="heading-actions">
+    {% if feature_limits %}
+      {% set chat_lim = feature_limits.ai_chat %}
+      {% if chat_lim.is_premium %}
+      <span class="pill pale-green" id="aiChatUsagePill">👑 Pro Unlimited</span>
+      {% else %}
+      <button type="button" class="pill {{ 'pale-green' if chat_lim.remaining > 0 else '' }}" id="aiChatUsagePill" data-open-upgrade style="border:0;cursor:pointer;{% if chat_lim.remaining == 0 %}background:#fef2f2;color:#dc2626;{% endif %}">
+        {{ chat_lim.remaining }}/{{ chat_lim.limit }} free chats left · Upgrade
+      </button>
+      {% endif %}
+    {% endif %}
     <a class="btn-outline" href="{{ url_for('ai_test.index') }}">✦ AI Quiz</a>
     <form method="post" action="{{ url_for('assistant.clear') }}">
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
@@ -252,8 +262,20 @@
       });
       const data = await res.json();
       typing.remove();
+      const usagePill = document.getElementById("aiChatUsagePill");
+      if (usagePill && data.usage && !data.usage.is_premium) {
+        usagePill.textContent = `${data.usage.remaining}/${data.usage.limit} free chats left · Upgrade`;
+        if (data.usage.remaining === 0) {
+          usagePill.classList.remove("pale-green");
+          usagePill.style.background = "#fef2f2";
+          usagePill.style.color = "#dc2626";
+        }
+      }
       if (!res.ok) {
         appendBubble("assistant", data.error || "Sorry, something went wrong.", `${activeMentor.name} AI`, "");
+        if (res.status === 402 || data.upgrade_required) {
+          window.openStudySphereUpgrade?.();
+        }
       } else {
         appendBubble("assistant", data.reply, data.source, data.created_at);
       }

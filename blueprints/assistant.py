@@ -118,6 +118,8 @@ def history():
 @bp.post("/chat")
 @login_required
 def chat():
+    from services.subscription_service import check_and_consume_feature
+
     payload = request.get_json(silent=True) or {}
     message_text = (payload.get("message") or request.form.get("message") or "").strip()
     mentor_key = (payload.get("assistant_key") or getattr(current_user, "preferred_assistant", "depali")).strip().lower()
@@ -126,6 +128,16 @@ def chat():
         return jsonify({"error": f"Please enter a message for {mentor['name']}."}), 400
     if len(message_text) > 2000:
         return jsonify({"error": "Message is too long (max 2000 characters)."}), 400
+
+    allowed, limit_msg, usage = check_and_consume_feature(
+        current_user.id, "ai_chat", "AI Assistant Chat"
+    )
+    if not allowed:
+        return jsonify({
+            "error": limit_msg,
+            "upgrade_required": True,
+            "usage": usage,
+        }), 402
 
     recent = (
         AssistantMessage.query.filter_by(user_id=current_user.id)
@@ -167,6 +179,7 @@ def chat():
         "assistant": mentor,
         "message_id": assistant_msg.id,
         "created_at": assistant_msg.created_at.strftime("%H:%M"),
+        "usage": usage,
     })
 
 
