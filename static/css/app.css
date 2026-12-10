@@ -881,4 +881,101 @@ html[data-theme=dark] .calc-result-box.danger{background:#7f1d1d44;border-color:
 @media(max-width:960px){.landing-bento-grid,.landing-pricing-grid{grid-template-columns:1fr}.landing-mentors-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.landing-nav-links{display:none}}
 @media(max-width:560px){.landing-mentors-grid{grid-template-columns:1fr}.landing-section{padding:36px 20px}.landing-cta-banner{margin:12px 16px 32px;padding:24px 20px}.section-title{flex-direction:column;align-items:stretch;gap:10px}.notes-search-input{width:100%}}
 
+/* === Custom User-Friendly Illustrations (v20) === */
+.welcome-hero-art{width:190px;max-width:100%;height:auto;flex-shrink:0;filter:drop-shadow(0 12px 24px rgba(15,23,42,.24));transition:transform .25s ease}
+.welcome-banner:hover .welcome-hero-art{transform:translateY(-3px) scale(1.03)}
+.dash-focus-orb-img{width:96px;height:96px;flex-shrink:0;filter:drop-shadow(0 10px 22px rgba(16,185,129,.35));transition:transform .25s ease}
+.dash-focus-mini:hover .dash-focus-orb-img{transform:scale(1.06)}
+.empty-art-img{width:136px;max-width:100%;height:auto;margin-bottom:4px;opacity:.95}
+.sub-hero-banner{grid-template-columns:1.25fr auto .75fr}
+.sub-hero-art{width:138px;height:auto;justify-self:center;filter:drop-shadow(0 14px 26px rgba(15,23,42,.28))}
+.landing-cta-art{width:168px;height:auto;flex-shrink:0;filter:drop-shadow(0 12px 24px rgba(15,23,42,.25))}
+@media(max-width:1050px){.welcome-hero-art,.sub-hero-art{width:150px}.sub-hero-banner{grid-template-columns:1fr}}
+@media(max-width:640px){.welcome-hero-art,.landing-cta-art{width:140px;margin:4px auto}}
+
+/* === Global Flowing Peacock Aesthetic Background (v21) === */
+.peacock-bg-canvas{position:fixed;inset:0;z-index:0;pointer-events:none;overflow:hidden}
+.app-shell,.public-shell{position:relative;z-index:1}
+.public-shell{background:transparent!important}
+.peacock-flow-orb{position:absolute;border-radius:50%;filter:blur(72px);opacity:.32;will-change:transform}
+html[data-theme=dark] .peacock-flow-orb{opacity:.24}
+.peacock-flow-orb.orb-teal{width:520px;height:520px;top:-140px;right:-110px;background:radial-gradient(circle,#14b8a6 0%,#06b6d4 45%,transparent 72%);animation:peacockDriftA 20s ease-in-out infinite alternate}
+.peacock-flow-orb.orb-royal{width:560px;height:560px;bottom:-180px;left:14%;background:radial-gradient(circle,#6366f1 0%,#4f46e5 48%,transparent 74%);animation:peacockDriftB 24s ease-in-out infinite alternate}
+.peacock-flow-orb.orb-emerald{width:440px;height:440px;top:38%;left:42%;background:radial-gradient(circle,#10b981 0%,#2dd4bf 45%,transparent 72%);opacity:.2;animation:peacockDriftC 22s ease-in-out infinite alternate}
+.peacock-flow-orb.orb-gold{width:340px;height:340px;bottom:14%;right:8%;background:radial-gradient(circle,#facc15 0%,#a78bfa 52%,transparent 74%);opacity:.16;animation:peacockDriftA 18s ease-in-out infinite alternate-reverse}
+
+@keyframes peacockDriftA{0%{transform:translate3d(0,0,0) scale(1) rotate(0deg)}50%{transform:translate3d(-46px,38px,0) scale(1.1) rotate(12deg)}100%{transform:translate3d(28px,-24px,0) scale(.96) rotate(-8deg)}}
+@keyframes peacockDriftB{0%{transform:translate3d(0,0,0) scale(1)}50%{transform:translate3d(54px,-36px,0) scale(1.08)}100%{transform:translate3d(-32px,28px,0) scale(.95)}}
+@keyframes peacockDriftC{0%{transform:translate3d(0,0,0) scale(.95)}50%{transform:translate3d(-38px,-42px,0) scale(1.12)}100%{transform:translate3d(42px,26px,0) scale(1)}}
+
+.peacock-bg-feather{position:absolute;opacity:.16;filter:blur(.3px);will-change:transform}
+html[data-theme=dark] .peacock-bg-feather{opacity:.2}
+.peacock-bg-feather.pf-1{width:230px;right:2%;top:8%;transform-origin:bottom center;animation:featherFloat1 14s ease-in-out infinite}
+.peacock-bg-feather.pf-2{width:190px;left:22%;bottom:-20px;transform-origin:bottom center;animation:featherFloat2 17s ease-in-out infinite}
+.peacock-bg-feather.pf-3{width:165px;right:24%;bottom:6%;transform-origin:bottom center;animation:featherFloat3 15s ease-in-out infinite}
+
+@keyframes featherFloat1{0%,100%{transform:rotate(-16deg) translateY(0)}50%{transform:rotate(-6deg) translateY(-18px)}}
+@keyframes featherFloat2{0%,100%{transform:rotate(18deg) translateY(0)}50%{transform:rotate(8deg) translateY(-22px)}}
+@keyframes featherFloat3{0%,100%{transform:rotate(26deg) translateY(0) scale(.96)}50%{transform:rotate(14deg) translateY(-16px) scale(1.04)}}
+
+.panel,.kpi-card,.mini-kpi{background:rgba(255,255,255,.88);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+.topbar{background:rgba(255,255,255,.84);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}
+html[data-theme=dark] .panel,html[data-theme=dark] .kpi-card,html[data-theme=dark] .mini-kpi{background:rgba(26,36,53,.86)}
+html[data-theme=dark] .topbar{background:rgba(26,36,53,.82)}
+.dash-pro-panel,.dash-focus-mini,.focus-scene{backdrop-filter:none;-webkit-backdrop-filter:none}
+
+@media(prefers-reduced-motion:reduce){.peacock-flow-orb,.peacock-bg-feather{animation:none!important}}
+
+/* === 4-Theme Live Design Switcher & Forest Sage Default (v22) === */
+.skin-wrap{position:relative}
+.skin-dropdown{position:absolute;right:0;top:40px;width:250px;background:var(--surface);border:1px solid var(--line);border-radius:14px;box-shadow:0 18px 48px rgba(15,23,42,.22);z-index:85;padding:6px;display:grid;gap:4px}
+.skin-dropdown[hidden]{display:none}
+.skin-head{display:flex;align-items:center;justify-content:space-between;padding:6px 10px 8px;border-bottom:1px solid var(--line);margin-bottom:2px;font-size:12px}
+.skin-head span{font-size:10px;color:var(--muted);font-weight:700}
+.skin-option{border:1px solid transparent;background:transparent;border-radius:10px;padding:8px 10px;display:flex;align-items:center;gap:10px;text-align:left;transition:background .15s,border-color .15s}
+.skin-option:hover{background:var(--lavender)}
+.skin-option.active{background:var(--lavender);border-color:var(--purple)}
+.skin-swatch{width:24px;height:24px;border-radius:8px;flex-shrink:0;box-shadow:0 3px 8px rgba(15,23,42,.18)}
+.skin-option b{display:block;font-size:12px;color:var(--text)}
+.skin-option small{display:block;font-size:10px;color:var(--muted)}
+
+/* 1. Forest Sage — Focus Minimal (Soft Ivory + Sage Emerald + Warm Gold) */
+html[data-skin="forest"]{--navy:#10261f;--purple:#0f766e;--purple-dark:#115e59;--lavender:#e6f4ee;--bg:#f6f8f4;--surface:#ffffff;--surface-2:#f2f6f0;--text:#132a23;--muted:#5c7268;--line:#dce6de}
+html[data-skin="forest"][data-theme="dark"]{--bg:#0c1714;--surface:#13231e;--surface-2:#192e27;--text:#e6f3ec;--muted:#8fb0a2;--line:#243e35;--lavender:#18372e}
+html[data-skin="forest"] .sidebar{background:linear-gradient(180deg,#0f241d 0%,#15332a 55%,#0b1a15 100%)}
+html[data-skin="forest"] .brand-mark{background:linear-gradient(145deg,#10b981,#0f766e);box-shadow:0 6px 16px rgba(16,185,129,.35)}
+html[data-skin="forest"] .brand-accent{color:#6ee7b7}
+html[data-skin="forest"] .side-nav a.active,html[data-skin="forest"] .side-bottom>a.active{background:linear-gradient(90deg,#0f766e,#10b981);box-shadow:0 8px 20px rgba(16,185,129,.32)}
+html[data-skin="forest"] .btn-primary,html[data-skin="forest"] .btn-small{background:linear-gradient(120deg,#0f766e,#059669);box-shadow:0 6px 16px rgba(15,118,110,.25)}
+html[data-skin="forest"] .welcome-banner-pro{background:linear-gradient(120deg,#0f4c3a 0%,#0f766e 55%,#15803d 100%);box-shadow:0 18px 40px rgba(15,118,110,.24)}
+html[data-skin="forest"] .dash-pro-panel{background:linear-gradient(145deg,#11382c 0%,#0f766e 58%,#b45309 100%)}
+html[data-skin="forest"] .side-upgrade-card{background:linear-gradient(145deg,rgba(16,185,129,.22),rgba(217,119,6,.18));border-color:rgba(110,231,183,.28)}
+html[data-skin="forest"] .side-upgrade-btn{background:linear-gradient(90deg,#10b981,#0f766e)}
+html[data-skin="forest"] .peacock-flow-orb.orb-teal{background:radial-gradient(circle,#6ee7b7 0%,#34d399 45%,transparent 72%);opacity:.24}
+html[data-skin="forest"] .peacock-flow-orb.orb-royal{background:radial-gradient(circle,#a7f3d0 0%,#0f766e 48%,transparent 74%);opacity:.18}
+html[data-skin="forest"] .peacock-flow-orb.orb-gold{background:radial-gradient(circle,#fde68a 0%,#f59e0b 48%,transparent 72%);opacity:.2}
+
+/* 2. Midnight Glass — Obsidian & Violet Night Mode */
+html[data-skin="midnight"]{--bg:#090d1a;--surface:#11182c;--surface-2:#172038;--text:#eef2ff;--muted:#94a3b8;--line:#23304f;--lavender:#1f2447;--purple:#818cf8;--purple-dark:#6366f1}
+html[data-skin="midnight"] .sidebar{background:linear-gradient(180deg,#070a14 0%,#0f162b 60%,#070a14 100%);border-right:1px solid #1e2944}
+html[data-skin="midnight"] .panel,html[data-skin="midnight"] .kpi-card,html[data-skin="midnight"] .mini-kpi{background:rgba(17,24,44,.82);border-color:#243254}
+html[data-skin="midnight"] .topbar{background:rgba(11,16,32,.84);border-bottom-color:#1e2944}
+html[data-skin="midnight"] .welcome-banner-pro{background:linear-gradient(120deg,#1e1b4b 0%,#4338ca 52%,#6d28d9 100%)}
+
+/* 3. Sakura Bloom — Soft Rose & Pastel Lavender */
+html[data-skin="sakura"]{--navy:#291228;--purple:#db2777;--purple-dark:#be185d;--lavender:#fdf2f8;--bg:#fdf8fa;--surface:#ffffff;--surface-2:#faf2f6;--text:#2d1527;--muted:#7e6074;--line:#f1dce7}
+html[data-skin="sakura"][data-theme="dark"]{--bg:#180d16;--surface:#241422;--surface-2:#2e1a2c;--text:#fce7f3;--muted:#c7a3b8;--line:#42263d;--lavender:#3b1c35}
+html[data-skin="sakura"] .sidebar{background:linear-gradient(180deg,#2b1129 0%,#3d1739 55%,#1f0c1e 100%)}
+html[data-skin="sakura"] .brand-mark{background:linear-gradient(145deg,#f472b6,#db2777);box-shadow:0 6px 16px rgba(219,39,119,.35)}
+html[data-skin="sakura"] .brand-accent{color:#f9a8d4}
+html[data-skin="sakura"] .side-nav a.active,html[data-skin="sakura"] .side-bottom>a.active{background:linear-gradient(90deg,#db2777,#a855f7);box-shadow:0 8px 20px rgba(219,39,119,.35)}
+html[data-skin="sakura"] .btn-primary,html[data-skin="sakura"] .btn-small{background:linear-gradient(120deg,#db2777,#9333ea);box-shadow:0 6px 16px rgba(219,39,119,.25)}
+html[data-skin="sakura"] .welcome-banner-pro{background:linear-gradient(120deg,#be185d 0%,#db2777 52%,#9333ea 100%);box-shadow:0 18px 40px rgba(219,39,119,.24)}
+html[data-skin="sakura"] .peacock-flow-orb.orb-teal{background:radial-gradient(circle,#f9a8d4 0%,#f472b6 45%,transparent 72%);opacity:.28}
+html[data-skin="sakura"] .peacock-flow-orb.orb-royal{background:radial-gradient(circle,#d8b4fe 0%,#a855f7 48%,transparent 74%);opacity:.22}
+html[data-skin="sakura"] .peacock-flow-orb.orb-emerald{background:radial-gradient(circle,#fed7aa 0%,#fb7185 45%,transparent 72%);opacity:.18}
+
+
+
+
 

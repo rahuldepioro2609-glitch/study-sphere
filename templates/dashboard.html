@@ -8,6 +8,7 @@
     <p>Keep going! Your hard work today builds a better tomorrow.</p>
     <div class="welcome-streak-pill">🔥 {{ current_user.streak_count }} day study streak</div>
   </div>
+  <img class="welcome-hero-art" src="{{ url_for('static', filename='images/illustrations/hero-student.svg') }}" alt="Student studying on StudySphere">
   <div class="welcome-actions">
     <a class="btn-banner" href="{{ url_for('planner.index') }}">Continue Studying <span>→</span></a>
     <a class="btn-banner-ghost" href="{{ url_for('focus.index') }}">Start Focus</a>
@@ -161,7 +162,7 @@
         <div class="dash-focus-time">25:00</div>
         <a class="btn-primary" href="{{ url_for('focus.index') }}">▶ Start Focus</a>
       </div>
-      <div class="dash-focus-orb" aria-hidden="true">🌱</div>
+      <img class="dash-focus-orb-img" src="{{ url_for('static', filename='images/illustrations/focus-sprout.svg') }}" alt="Growing focus sprout">
     </div>
   </article>
 
@@ -182,7 +183,8 @@
       </div>
     {% else %}
       <div class="empty-state compact">
-        <span>◷</span><b>Your day is open</b>
+        <img class="empty-art-img" src="{{ url_for('static', filename='images/illustrations/empty-desk.svg') }}" alt="Open study desk">
+        <b>Your day is open</b>
         <small>Generate an AI study plan to structure today's sessions.</small>
         <a class="small-link" href="{{ url_for('planner.index') }}">Plan study →</a>
       </div>

@@ -49,8 +49,8 @@
     <div class="goal-stat"><span>Study goal</span><b>{{ current_user.daily_study_goal_hours }} hours / day</b></div>
     <div class="goal-stat"><span>Focus goal</span><b>{{ current_user.daily_focus_goal_mins }} minutes / day</b></div>
     <div class="goal-stat"><span>Login email alerts</span><b>{{ 'Enabled' if current_user.email_login_alerts else 'Paused' }}</b></div>
-    {% if not smtp_configured %}
-    <p class="small-note" style="margin-top:10px;">Set <code>SMTP_USER</code> and <code>SMTP_PASSWORD</code> in environment variables to deliver live login emails.</p>
+    {% if not smtp_configured and is_admin %}
+    <p class="small-note" style="margin-top:10px;">Admin note: Set <code>SMTP_USER</code> and <code>SMTP_PASSWORD</code> in <code>.env</code> to enable live login emails.</p>
     {% endif %}
   </aside>
 </div>

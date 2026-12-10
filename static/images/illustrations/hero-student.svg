@@ -1,0 +1,71 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 260 170" fill="none">
+  <defs>
+    <linearGradient id="bgGlow" x1="30" y1="15" x2="230" y2="160" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#c4b5fd" stop-opacity="0.35"/>
+      <stop offset="100%" stop-color="#6366f1" stop-opacity="0.05"/>
+    </linearGradient>
+    <linearGradient id="hoodie" x1="90" y1="88" x2="175" y2="152" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#8b5cf6"/>
+      <stop offset="100%" stop-color="#4f46e5"/>
+    </linearGradient>
+    <linearGradient id="laptop" x1="85" y1="112" x2="180" y2="162" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#312e81"/>
+      <stop offset="100%" stop-color="#1e1b4b"/>
+    </linearGradient>
+    <linearGradient id="arrowGrad" x1="185" y1="138" x2="246" y2="74" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#a78bfa" stop-opacity="0.25"/>
+      <stop offset="100%" stop-color="#e0e7ff"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Soft ambient aura -->
+  <ellipse cx="132" cy="96" rx="92" ry="64" fill="url(#bgGlow)"/>
+
+  <!-- Floating sparkles -->
+  <path d="M36 44 L39 51 L46 54 L39 57 L36 64 L33 57 L26 54 L33 51 Z" fill="#fef08a"/>
+  <path d="M226 30 L228.5 36 L234.5 38.5 L228.5 41 L226 47 L223.5 41 L217.5 38.5 L223.5 36 Z" fill="#fef08a"/>
+  <circle cx="58" cy="26" r="3" fill="#c4b5fd"/>
+  <circle cx="204" cy="54" r="2.5" fill="#99f6e4"/>
+
+  <!-- Floating mini book card -->
+  <g transform="translate(18,86) rotate(-10)">
+    <rect width="42" height="30" rx="8" fill="#ffffff" fill-opacity="0.18" stroke="#ffffff" stroke-opacity="0.35"/>
+    <rect x="8" y="9" width="16" height="3.5" rx="1.75" fill="#fef08a"/>
+    <rect x="8" y="16" width="24" height="3" rx="1.5" fill="#e0e7ff" fill-opacity="0.8"/>
+  </g>
+
+  <!-- Rising growth arrow -->
+  <path d="M188 138 Q218 122 240 82" stroke="url(#arrowGrad)" stroke-width="4" stroke-linecap="round"/>
+  <path d="M231 85 L241 80 L243 91" stroke="#e0e7ff" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
+
+  <!-- Desk surface -->
+  <rect x="38" y="150" width="184" height="10" rx="5" fill="#1e1b4b" fill-opacity="0.35"/>
+
+  <!-- Student shoulders / hoodie -->
+  <path d="M84 150 C84 114, 102 98, 130 98 C158 98, 176 114, 176 150 Z" fill="url(#hoodie)"/>
+  <path d="M112 104 Q130 116 148 104" stroke="#c4b5fd" stroke-width="3" stroke-linecap="round" fill="none"/>
+
+  <!-- Neck & Head -->
+  <rect x="122" y="84" width="16" height="18" rx="7" fill="#f3c6a5"/>
+  <ellipse cx="130" cy="64" rx="24" ry="26" fill="#fbd3b6"/>
+
+  <!-- Hair -->
+  <path d="M105 62 C104 38, 120 28, 135 30 C150 32, 158 44, 155 62 C151 50, 142 46, 130 46 C118 46, 111 52, 105 62 Z" fill="#1e1b4b"/>
+  <path d="M113 38 C122 26, 144 26, 151 39" stroke="#312e81" stroke-width="4" stroke-linecap="round"/>
+
+  <!-- Eyes & friendly smile -->
+  <circle cx="121" cy="64" r="2.8" fill="#1e1b4b"/>
+  <circle cx="139" cy="64" r="2.8" fill="#1e1b4b"/>
+  <circle cx="122" cy="63" r="0.9" fill="#ffffff"/>
+  <circle cx="140" cy="63" r="0.9" fill="#ffffff"/>
+  <ellipse cx="115" cy="70" rx="3.5" ry="2" fill="#f472b6" fill-opacity="0.32"/>
+  <ellipse cx="145" cy="70" rx="3.5" ry="2" fill="#f472b6" fill-opacity="0.32"/>
+  <path d="M123 74 Q130 80 137 74" stroke="#7c2d12" stroke-width="2.4" stroke-linecap="round" fill="none"/>
+
+  <!-- Laptop -->
+  <rect x="86" y="114" width="88" height="38" rx="7" fill="url(#laptop)" stroke="#a5b4fc" stroke-width="1.5"/>
+  <!-- StudySphere cap emblem on laptop back -->
+  <path d="M130 126 L142 131 L130 136 L118 131 Z" fill="#a78bfa"/>
+  <path d="M123 134 V139 C126 141.5, 134 141.5, 137 139 V134" stroke="#e0e7ff" stroke-width="1.8" fill="none"/>
+  <rect x="76" y="148" width="108" height="6" rx="3" fill="#4338ca"/>
+</svg>

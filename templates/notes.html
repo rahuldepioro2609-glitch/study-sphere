@@ -74,7 +74,7 @@
       {% endfor %}
     </div>
     {% else %}
-    <div class="empty-state panel"><span>▧</span><b>Make room for a good idea</b><small>Your sticky notes will live here.</small></div>
+    <div class="empty-state panel"><img class="empty-art-img" src="{{ url_for('static', filename='images/illustrations/empty-desk.svg') }}" alt="Study desk"><b>Make room for a good idea</b><small>Your sticky notes will live here.</small></div>
     {% endif %}
   </section>
 

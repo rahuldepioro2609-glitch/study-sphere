@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 140 140" fill="none">
+  <defs>
+    <radialGradient id="orbBg" cx="40%" cy="30%" r="70%">
+      <stop offset="0%" stop-color="#a7f3d0" stop-opacity="0.45"/>
+      <stop offset="55%" stop-color="#10b981" stop-opacity="0.18"/>
+      <stop offset="100%" stop-color="#0f172a" stop-opacity="0.65"/>
+    </radialGradient>
+    <linearGradient id="leafL" x1="36" y1="54" x2="72" y2="82" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#6ee7b7"/>
+      <stop offset="100%" stop-color="#059669"/>
+    </linearGradient>
+    <linearGradient id="leafR" x1="104" y1="46" x2="70" y2="82" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#a7f3d0"/>
+      <stop offset="100%" stop-color="#10b981"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Outer glass orb -->
+  <circle cx="70" cy="70" r="60" fill="url(#orbBg)" stroke="#a7f3d0" stroke-opacity="0.45" stroke-width="2"/>
+  <!-- Glass highlight -->
+  <path d="M35 42 C45 26, 62 20, 82 22" stroke="#ffffff" stroke-opacity="0.5" stroke-width="4" stroke-linecap="round"/>
+  <circle cx="30" cy="52" r="2.5" fill="#ffffff" fill-opacity="0.55"/>
+
+  <!-- Soil mound -->
+  <ellipse cx="70" cy="108" rx="38" ry="11" fill="#78350f"/>
+  <ellipse cx="70" cy="105" rx="32" ry="8" fill="#92400e"/>
+
+  <!-- Sprout stem -->
+  <path d="M70 105 C70 90, 70 78, 70 68" stroke="#34d399" stroke-width="4.5" stroke-linecap="round"/>
+  <!-- Left leaf -->
+  <path d="M70 76 C52 72, 38 62, 42 50 C54 48, 66 58, 70 76 Z" fill="url(#leafL)"/>
+  <!-- Right leaf -->
+  <path d="M70 71 C88 66, 102 54, 98 42 C85 40, 73 52, 70 71 Z" fill="url(#leafR)"/>
+
+  <!-- Floating glow fireflies -->
+  <circle cx="44" cy="86" r="2.5" fill="#fef08a"/>
+  <circle cx="98" cy="78" r="2" fill="#6ee7b7"/>
+  <circle cx="72" cy="34" r="2" fill="#fef08a"/>
+</svg>

@@ -1,11 +1,45 @@
 (() => {
   const savedTheme = localStorage.getItem("studysphere-theme");
-  if (savedTheme === "dark") document.documentElement.dataset.theme = "dark";
+  const savedSkin = localStorage.getItem("studysphere-skin") || "forest";
+  document.documentElement.dataset.skin = savedSkin;
+  if (savedTheme === "dark" || (!savedTheme && savedSkin === "midnight")) {
+    document.documentElement.dataset.theme = "dark";
+  }
   const themeToggle = document.getElementById("themeToggle");
   themeToggle?.addEventListener("click", () => {
     const next = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
     document.documentElement.dataset.theme = next;
     localStorage.setItem("studysphere-theme", next);
+  });
+
+  const skinBtn = document.getElementById("skinToggle");
+  const skinDrop = document.getElementById("skinDropdown");
+  const syncSkinBtns = (skin) => {
+    document.querySelectorAll("[data-skin-pick]").forEach((btn) => {
+      btn.classList.toggle("active", btn.dataset.skinPick === skin);
+    });
+  };
+  syncSkinBtns(savedSkin);
+  skinBtn?.addEventListener("click", (e) => {
+    e.stopPropagation();
+    if (skinDrop) skinDrop.hidden = !skinDrop.hidden;
+  });
+  document.querySelectorAll("[data-skin-pick]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const skin = btn.dataset.skinPick;
+      document.documentElement.dataset.skin = skin;
+      localStorage.setItem("studysphere-skin", skin);
+      const nextTheme = skin === "midnight" ? "dark" : "light";
+      document.documentElement.dataset.theme = nextTheme;
+      localStorage.setItem("studysphere-theme", nextTheme);
+      syncSkinBtns(skin);
+      if (skinDrop) skinDrop.hidden = true;
+    });
+  });
+  document.addEventListener("click", (e) => {
+    if (skinDrop && !skinDrop.hidden && !skinDrop.contains(e.target) && !skinBtn?.contains(e.target)) {
+      skinDrop.hidden = true;
+    }
   });
   document.getElementById("menuToggle")?.addEventListener("click", () => {
     document.getElementById("sidebar")?.classList.toggle("open");

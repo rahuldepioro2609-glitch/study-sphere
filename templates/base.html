@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en" data-theme="light">
+<html lang="en" data-theme="light" data-skin="forest">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -8,10 +8,46 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@500;600;700;800&display=swap" rel="stylesheet">
   <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
-  <link href="{{ url_for('static', filename='css/app.css', v='19') }}" rel="stylesheet">
+  <link href="{{ url_for('static', filename='css/app.css', v='22') }}" rel="stylesheet">
   {% block head %}{% endblock %}
 </head>
 <body>
+<div class="peacock-bg-canvas" aria-hidden="true">
+  <span class="peacock-flow-orb orb-teal"></span>
+  <span class="peacock-flow-orb orb-royal"></span>
+  <span class="peacock-flow-orb orb-emerald"></span>
+  <span class="peacock-flow-orb orb-gold"></span>
+  <svg class="peacock-bg-feather pf-1" viewBox="0 0 180 280" fill="none">
+    <defs>
+      <linearGradient id="pfStem1" x1="90" y1="270" x2="90" y2="20" gradientUnits="userSpaceOnUse">
+        <stop offset="0%" stop-color="#14b8a6" stop-opacity="0.1"/>
+        <stop offset="55%" stop-color="#0ea5e9" stop-opacity="0.45"/>
+        <stop offset="100%" stop-color="#6366f1" stop-opacity="0.65"/>
+      </linearGradient>
+    </defs>
+    <path d="M90 272 C88 190, 92 120, 90 36" stroke="url(#pfStem1)" stroke-width="2.5" stroke-linecap="round"/>
+    <path d="M90 14 C146 34, 166 104, 90 220 C14 104, 34 34, 90 14 Z" fill="url(#pfStem1)" fill-opacity="0.28"/>
+    <ellipse cx="90" cy="82" rx="34" ry="44" fill="#14b8a6" fill-opacity="0.28"/>
+    <ellipse cx="90" cy="80" rx="22" ry="30" fill="#4f46e5" fill-opacity="0.34"/>
+    <ellipse cx="90" cy="78" rx="11" ry="15" fill="#facc15" fill-opacity="0.48"/>
+    <circle cx="90" cy="77" r="5.5" fill="#0f172a" fill-opacity="0.45"/>
+  </svg>
+  <svg class="peacock-bg-feather pf-2" viewBox="0 0 180 280" fill="none">
+    <path d="M90 272 C88 190, 92 120, 90 36" stroke="#6366f1" stroke-opacity="0.38" stroke-width="2.2" stroke-linecap="round"/>
+    <path d="M90 14 C146 34, 166 104, 90 220 C14 104, 34 34, 90 14 Z" fill="#10b981" fill-opacity="0.22"/>
+    <ellipse cx="90" cy="82" rx="32" ry="42" fill="#0ea5e9" fill-opacity="0.24"/>
+    <ellipse cx="90" cy="80" rx="20" ry="28" fill="#7c3aed" fill-opacity="0.3"/>
+    <ellipse cx="90" cy="78" rx="10" ry="14" fill="#facc15" fill-opacity="0.42"/>
+    <circle cx="90" cy="77" r="5" fill="#1e1b4b" fill-opacity="0.4"/>
+  </svg>
+  <svg class="peacock-bg-feather pf-3" viewBox="0 0 180 280" fill="none">
+    <path d="M90 272 C88 190, 92 120, 90 36" stroke="#14b8a6" stroke-opacity="0.35" stroke-width="2" stroke-linecap="round"/>
+    <path d="M90 14 C146 34, 166 104, 90 220 C14 104, 34 34, 90 14 Z" fill="#6366f1" fill-opacity="0.2"/>
+    <ellipse cx="90" cy="82" rx="30" ry="40" fill="#14b8a6" fill-opacity="0.25"/>
+    <ellipse cx="90" cy="80" rx="18" ry="26" fill="#2563eb" fill-opacity="0.3"/>
+    <ellipse cx="90" cy="78" rx="9" ry="13" fill="#fde047" fill-opacity="0.4"/>
+  </svg>
+</div>
 {% if current_user.is_authenticated %}
 <div class="app-shell">
   <aside class="sidebar" id="sidebar">
@@ -151,6 +187,18 @@
           </div>
         </div>
         <span class="today-label">{{ current_user.semester }}</span>
+        <div class="skin-wrap">
+          <button type="button" class="theme-toggle" id="skinToggle" aria-label="Change design theme" title="Switch design theme">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="13.5" cy="6.5" r=".5" fill="currentColor"/><circle cx="17.5" cy="10.5" r=".5" fill="currentColor"/><circle cx="8.5" cy="7.5" r=".5" fill="currentColor"/><circle cx="6.5" cy="12.5" r=".5" fill="currentColor"/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.93 0 1.5-.75 1.5-1.5 0-.39-.15-.74-.39-1.01-.23-.26-.38-.61-.38-.99 0-.83.67-1.5 1.5-1.5H16c3.31 0 6-2.69 6-6 0-4.96-4.49-9-10-9z"/></svg>
+          </button>
+          <div class="skin-dropdown" id="skinDropdown" hidden>
+            <div class="skin-head"><b>Design Theme</b><span>4 styles</span></div>
+            <button type="button" class="skin-option" data-skin-pick="forest"><span class="skin-swatch" style="background:linear-gradient(135deg,#0f766e,#10b981,#f59e0b)"></span><div><b>Forest Sage</b><small>Focus minimal · Ivory &amp; Emerald</small></div></button>
+            <button type="button" class="skin-option" data-skin-pick="peacock"><span class="skin-swatch" style="background:linear-gradient(135deg,#4f46e5,#14b8a6,#facc15)"></span><div><b>Royal Peacock</b><small>Indigo &amp; Teal flowing aura</small></div></button>
+            <button type="button" class="skin-option" data-skin-pick="midnight"><span class="skin-swatch" style="background:linear-gradient(135deg,#0f172a,#7c3aed,#38bdf8)"></span><div><b>Midnight Glass</b><small>Obsidian &amp; Violet night mode</small></div></button>
+            <button type="button" class="skin-option" data-skin-pick="sakura"><span class="skin-swatch" style="background:linear-gradient(135deg,#db2777,#a855f7,#fbcfe8)"></span><div><b>Sakura Bloom</b><small>Soft rose &amp; pastel lavender</small></div></button>
+          </div>
+        </div>
         <button class="theme-toggle" id="themeToggle" aria-label="Toggle color theme" title="Toggle light/dark theme">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg>
         </button>
@@ -249,7 +297,7 @@
 </div>
 {% endif %}
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
-<script src="{{ url_for('static', filename='js/app.js', v='8') }}"></script>
+<script src="{{ url_for('static', filename='js/app.js', v='9') }}"></script>
 {% block scripts %}{% endblock %}
 </body>
 </html>
