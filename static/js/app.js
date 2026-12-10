@@ -311,11 +311,25 @@ function initFocusTimer(config) {
   const drawerInput = document.getElementById("depaliDrawerInput");
   let loadedHistory = false;
 
+  function formatChatText(raw) {
+    const esc = String(raw || "")
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;");
+    return esc
+      .replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>")
+      .replace(/`([^`]+)`/g, "<code>$1</code>");
+  }
+
   function renderWidgetBubble(role, text) {
     if (!drawerBody) return null;
     const div = document.createElement("div");
     div.className = "depali-mini-bubble " + role;
-    div.textContent = text;
+    if (role === "assistant") {
+      div.innerHTML = formatChatText(text);
+    } else {
+      div.textContent = text;
+    }
     drawerBody.appendChild(div);
     drawerBody.scrollTop = drawerBody.scrollHeight;
     return div;

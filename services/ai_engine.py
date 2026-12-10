@@ -17,16 +17,20 @@ def _gemini_model():
     return os.environ.get("GEMINI_MODEL", "gemini-2.0-flash").strip() or "gemini-2.0-flash"
 
 
+def _gemini_endpoint(api_key):
+    model = _gemini_model()
+    if api_key.startswith("AQ."):
+        return f"https://aiplatform.googleapis.com/v1/publishers/google/models/{model}:generateContent?key={api_key}"
+    return f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={api_key}"
+
+
 def _call_gemini_json(prompt, timeout=18):
     api_key = _gemini_key()
     if not api_key:
         return None
-    url = (
-        f"https://generativelanguage.googleapis.com/v1beta/models/"
-        f"{_gemini_model()}:generateContent?key={api_key}"
-    )
+    url = _gemini_endpoint(api_key)
     payload = json.dumps({
-        "contents": [{"parts": [{"text": prompt}]}],
+        "contents": [{"role": "user", "parts": [{"text": prompt}]}],
         "generationConfig": {"responseMimeType": "application/json"},
     }).encode("utf-8")
     req = urllib.request.Request(url, data=payload, headers={"Content-Type": "application/json"})
@@ -422,10 +426,7 @@ def _call_gemini_chat(system_instruction, history_messages, user_message, timeou
     api_key = _gemini_key()
     if not api_key:
         return None
-    url = (
-        f"https://generativelanguage.googleapis.com/v1beta/models/"
-        f"{_gemini_model()}:generateContent?key={api_key}"
-    )
+    url = _gemini_endpoint(api_key)
     contents = []
     for item in (history_messages or [])[-8:]:
         role = "model" if item.get("role") == "assistant" else "user"
