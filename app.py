@@ -33,8 +33,8 @@ def create_app(test_config=None):
     login_manager.session_protection = "strong"
     cache.init_app(app)
 
-    from blueprints import analytics, auth, dashboard, focus, marks, notes, planner, reports, syllabus
-    for module in (auth, dashboard, marks, planner, syllabus, focus, notes, analytics, reports):
+    from blueprints import ai_test, analytics, auth, dashboard, focus, marks, notes, planner, reports, syllabus
+    for module in (auth, dashboard, marks, planner, syllabus, ai_test, focus, notes, analytics, reports):
         app.register_blueprint(module.bp)
 
     @login_manager.user_loader

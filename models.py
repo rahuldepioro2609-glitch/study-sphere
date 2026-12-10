@@ -30,6 +30,7 @@ class User(UserMixin, db.Model):
     tasks = db.relationship("Task", back_populates="user", cascade="all, delete-orphan")
     sticky_notes = db.relationship("StickyNote", back_populates="user", cascade="all, delete-orphan")
     focus_sessions = db.relationship("FocusSession", back_populates="user", cascade="all, delete-orphan")
+    test_attempts = db.relationship("TestAttempt", back_populates="user", cascade="all, delete-orphan")
 
     def set_password(self, password):
         self.password_hash = generate_password_hash(password)
@@ -132,3 +133,22 @@ class FocusSession(db.Model):
     user = db.relationship("User", back_populates="focus_sessions")
     subject = db.relationship("Subject", back_populates="focus_sessions")
 
+
+class TestAttempt(db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey("user.id", ondelete="CASCADE"), nullable=False, index=True)
+    subject_id = db.Column(db.Integer, db.ForeignKey("subject.id", ondelete="SET NULL"), nullable=True)
+    subject_name = db.Column(db.String(120), nullable=False)
+    source = db.Column(db.String(40), nullable=False, default="Demo Question Bank")
+    total_questions = db.Column(db.Integer, nullable=False, default=10)
+    correct_count = db.Column(db.Integer, nullable=False, default=0)
+    percentage = db.Column(db.Float, nullable=False, default=0.0)
+    category = db.Column(db.String(20), nullable=False, default="Weak")
+    questions_json = db.Column(db.Text, nullable=False)
+    answers_json = db.Column(db.Text, nullable=False)
+    topic_breakdown_json = db.Column(db.Text, nullable=False)
+    weak_topics_json = db.Column(db.Text, nullable=False)
+    created_at = db.Column(db.DateTime(timezone=True), default=utcnow, nullable=False)
+
+    user = db.relationship("User", back_populates="test_attempts")
+    subject = db.relationship("Subject")

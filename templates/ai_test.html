@@ -1,0 +1,282 @@
+{% extends "base.html" %}
+{% block title %}AI Test Generator{% endblock %}
+{% block breadcrumb %}AI Tests{% endblock %}
+{% block content %}
+
+{% if mode == 'take' %}
+<div class="page-heading">
+  <div>
+    <div class="eyebrow">SUBJECT-WISE ASSESSMENT · {{ attempt.source|upper }}</div>
+    <h1>{{ attempt.subject_name }} Practice Test</h1>
+    <p>10 topic-tagged questions · 4 options each · Instant evaluation &amp; explanations on submit.</p>
+  </div>
+  <div class="heading-actions">
+    <span class="pill pale-green" id="testProgressPill">0 / {{ questions|length }} answered</span>
+    <a class="btn-outline" href="{{ url_for('ai_test.index') }}">Back to Tests</a>
+  </div>
+</div>
+
+<form method="post" action="{{ url_for('ai_test.submit', attempt_id=attempt.id) }}" class="test-runner-form" id="aiTestForm">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <div class="test-question-stack">
+    {% for q in questions %}
+    <article class="panel test-q-card">
+      <div class="test-q-head">
+        <span class="test-q-num">Question {{ loop.index }} of {{ questions|length }}</span>
+        <span class="status-tag in-progress">{{ q.topic }}</span>
+      </div>
+      <h2 class="test-q-text">{{ q.question }}</h2>
+      <div class="test-options-grid">
+        {% set q_loop = loop %}
+        {% for opt in q.options %}
+        <label class="test-option-card">
+          <input type="radio" name="q_{{ q.id }}" value="{{ loop.index0 }}" data-qid="{{ q.id }}">
+          <span class="test-opt-letter">{{ ['A', 'B', 'C', 'D'][loop.index0] }}</span>
+          <span class="test-opt-text">{{ opt }}</span>
+        </label>
+        {% endfor %}
+      </div>
+    </article>
+    {% endfor %}
+  </div>
+
+  <div class="panel test-submit-bar">
+    <div>
+      <b>Ready to evaluate your answers?</b>
+      <p>Submitting grades all 10 questions, explains wrong answers, and updates your weak topics &amp; study planner.</p>
+    </div>
+    <button type="submit" class="btn-primary">Submit &amp; Evaluate Test</button>
+  </div>
+</form>
+
+{% elif mode == 'result' %}
+<div class="page-heading">
+  <div>
+    <div class="eyebrow">AUTOMATIC TEST EVALUATION · {{ attempt.source|upper }}</div>
+    <h1>{{ attempt.subject_name }} Result</h1>
+    <p>Completed on {{ attempt.created_at.strftime('%d %b %Y, %I:%M %p') }} · Topic-wise scores saved to My Performance.</p>
+  </div>
+  <div class="heading-actions">
+    <form method="post" action="{{ url_for('planner.generate') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button class="btn-primary">Generate Study Plan for Weak Topics</button>
+    </form>
+    <a class="btn-outline" href="{{ url_for('ai_test.index') }}">New Test</a>
+  </div>
+</div>
+
+<section class="analytics-kpis test-result-kpis">
+  <div class="mini-kpi">
+    <small>Score</small>
+    <b>{{ attempt.correct_count }} <i>/ {{ attempt.total_questions }}</i></b>
+    <span>Questions answered correctly</span>
+  </div>
+  <div class="mini-kpi">
+    <small>Percentage</small>
+    <b>{{ '%.0f'|format(attempt.percentage) }}%</b>
+    <span class="status-tag {{ attempt.category|lower }}">{{ attempt.category }}</span>
+  </div>
+  <div class="mini-kpi">
+    <small>Weak Topics Detected</small>
+    <b>{{ weak_topics|length }}</b>
+    <span>{% if weak_topics %}{{ weak_topics|join(', ') }}{% else %}None — great mastery!{% endif %}</span>
+  </div>
+  <div class="mini-kpi">
+    <small>Next Step</small>
+    <b>{% if weak_topics %}Revise{% else %}Keep Going{% endif %}</b>
+    <span><a class="small-link" href="{{ url_for('marks.index') }}">View in My Performance →</a></span>
+  </div>
+</section>
+
+<section class="panel test-breakdown-panel">
+  <div class="panel-heading">
+    <div>
+      <h2>Topic-wise Weakness Detection</h2>
+      <p>Topics at or below 50% are automatically added to your Syllabus &amp; prioritized in Smart Study Planner.</p>
+    </div>
+  </div>
+  <div class="test-topic-grid">
+    {% for item in topic_breakdown %}
+    <div class="test-topic-row">
+      <div class="test-topic-head">
+        <b>{{ item.topic }}</b>
+        <span class="status-tag {{ item.category|lower }}">{{ item.correct }}/{{ item.total }} · {{ '%.0f'|format(item.percentage) }}% ({{ item.category }})</span>
+      </div>
+      <div class="progress-track">
+        <span style="width:{{ item.percentage }}%;background:{% if item.category == 'Weak' %}#ef4444{% elif item.category == 'Average' %}#f59e0b{% else %}#10b981{% endif %}"></span>
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+</section>
+
+<section class="panel">
+  <div class="panel-heading">
+    <div>
+      <h2>Question-by-Question Review &amp; Explanations</h2>
+      <p>Review every answer and check explanations for any mistakes.</p>
+    </div>
+  </div>
+  <div class="test-review-stack">
+    {% for q in review %}
+    <article class="test-review-card {{ 'review-correct' if q.is_correct else 'review-wrong' }}">
+      <div class="test-q-head">
+        <span class="test-q-num">Q{{ loop.index }} · {{ q.topic }}</span>
+        {% if q.is_correct %}
+          <span class="status-tag strong">Correct</span>
+        {% else %}
+          <span class="status-tag weak">Needs Review</span>
+        {% endif %}
+      </div>
+      <h3>{{ q.question }}</h3>
+      <div class="test-review-options">
+        {% for opt in q.options %}
+        {% set is_right_opt = (loop.index0 == q.correct_index) %}
+        {% set is_user_opt = (q.selected_index is not none and loop.index0 == q.selected_index) %}
+        <div class="test-review-opt {% if is_right_opt %}opt-correct{% elif is_user_opt and not is_right_opt %}opt-wrong{% endif %}">
+          <span class="test-opt-letter">{{ ['A', 'B', 'C', 'D'][loop.index0] }}</span>
+          <span>{{ opt }}</span>
+          {% if is_right_opt %}<small class="opt-tag">Correct Answer</small>{% endif %}
+          {% if is_user_opt and not is_right_opt %}<small class="opt-tag">Your Answer</small>{% endif %}
+        </div>
+        {% endfor %}
+      </div>
+      <div class="test-explanation">
+        <b>Explanation:</b> {{ q.explanation }}
+      </div>
+    </article>
+    {% endfor %}
+  </div>
+</section>
+
+{% else %}
+<div class="page-heading">
+  <div>
+    <div class="eyebrow">PRACTICE &amp; DIAGNOSTICS</div>
+    <h1>AI Test Generator</h1>
+    <p>Pick any subject to generate a 10-question MCQ test, get instant evaluation, and detect weak topics automatically.</p>
+  </div>
+  <div class="heading-actions">
+    <a class="btn-outline" href="{{ url_for('syllabus.index') }}">Manage Subjects</a>
+  </div>
+</div>
+
+<section class="test-home-grid">
+  <article class="panel test-generator-card">
+    <div class="panel-heading">
+      <div>
+        <h2>Generate Subject-wise Test</h2>
+        <p>10 MCQs · 4 options each · Powered by built-in Demo Question Bank (or Gemini AI when API key is configured).</p>
+      </div>
+      <span class="pill pale-green">Zero-Config Ready</span>
+    </div>
+
+    {% if subjects %}
+    <form method="post" action="{{ url_for('ai_test.generate') }}" class="test-gen-form">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <label>
+        Select Subject
+        <select name="subject_id" required>
+          {% for subject in subjects %}
+          <option value="{{ subject.id }}">{{ subject.name }}{% if subject.code %} ({{ subject.code }}){% endif %}</option>
+          {% endfor %}
+        </select>
+      </label>
+      <div class="test-feature-list">
+        <div><b>10 Questions</b><small>4 options per question with topic tags</small></div>
+        <div><b>Instant Marks</b><small>Auto-saved to My Performance &amp; Analytics</small></div>
+        <div><b>Weak Topic Sync</b><small>Feeds directly into Smart Study Planner</small></div>
+      </div>
+      <button type="submit" class="btn-primary wide">Generate 10-Question Test</button>
+    </form>
+    {% else %}
+    <div class="empty-state compact">
+      <b>No subjects added yet</b>
+      <small>Add a subject like DBMS, Operating Systems, or DSA in Syllabus first.</small>
+      <a class="btn-primary" href="{{ url_for('syllabus.index') }}">Add Your First Subject</a>
+    </div>
+    {% endif %}
+  </article>
+
+  <article class="panel">
+    <div class="panel-heading">
+      <div>
+        <h2>How Adaptive Testing Works</h2>
+        <p>Your test loop connects straight into your study workflow.</p>
+      </div>
+    </div>
+    <div class="advice-list">
+      <div class="advice-item"><span>1.</span><p><b>Pick a Subject:</b> Choose DBMS, OS, DSA, Computer Networks, Maths, or any custom subject.</p></div>
+      <div class="advice-item"><span>2.</span><p><b>Attempt 10 MCQs:</b> Submit once finished to get instant marks and Weak/Average/Strong classification.</p></div>
+      <div class="advice-item"><span>3.</span><p><b>Review &amp; Plan:</b> Read wrong-answer explanations and generate a Smart Study Plan around weak topics.</p></div>
+    </div>
+  </article>
+</section>
+
+<section class="panel table-panel">
+  <div class="panel-heading">
+    <div>
+      <h2>Recent Test Attempts</h2>
+      <p>Revisit past evaluations, topic breakdowns, and explanations anytime.</p>
+    </div>
+  </div>
+  {% if history %}
+  <div class="table-responsive">
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>Subject</th>
+          <th>Source</th>
+          <th>Score</th>
+          <th>Status</th>
+          <th>Weak Topics</th>
+          <th>Date</th>
+          <th></th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for row in history %}
+        {% set item = row.attempt %}
+        <tr>
+          <td><b>{{ item.subject_name }}</b></td>
+          <td>{{ item.source }}</td>
+          <td><b>{{ item.correct_count }}/{{ item.total_questions }}</b> ({{ '%.0f'|format(item.percentage) }}%)</td>
+          <td><span class="status-tag {{ item.category|lower }}">{{ item.category }}</span></td>
+          <td>{% if row.weak_topics %}{{ row.weak_topics|join(', ') }}{% else %}<span class="table-sub">None</span>{% endif %}</td>
+          <td>{{ item.created_at.strftime('%d %b %Y') }}</td>
+          <td><a class="small-link" href="{{ url_for('ai_test.view_attempt', attempt_id=item.id) }}">View Review →</a></td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <div class="empty-state compact">
+    <b>No tests attempted yet</b>
+    <small>Generate your first 10-question test above to see your score breakdown and weak topics.</small>
+  </div>
+  {% endif %}
+</section>
+{% endif %}
+
+{% endblock %}
+
+{% block scripts %}
+{% if mode == 'take' %}
+<script>
+(() => {
+  const form = document.getElementById("aiTestForm");
+  const pill = document.getElementById("testProgressPill");
+  if (!form || !pill) return;
+  const total = {{ questions|length }};
+  const updateCount = () => {
+    const answered = new Set(
+      Array.from(form.querySelectorAll('input[type="radio"]:checked')).map(el => el.dataset.qid)
+    ).size;
+    pill.textContent = `${answered} / ${total} answered`;
+  };
+  form.addEventListener("change", updateCount);
+})();
+</script>
+{% endif %}
+{% endblock %}

@@ -1,11 +1,12 @@
+import json
 import unittest
 from datetime import date, timedelta
 
 from app import create_app
 from blueprints.dashboard import dashboard_data
-from extensions import db
 from blueprints.marks import category_for
-from models import Mark, StudyPlan, Subject, StickyNote, Task, Topic, User
+from extensions import db
+from models import Mark, StudyPlan, Subject, StickyNote, Task, TestAttempt, Topic, User
 
 
 class StudySphereFlowTests(unittest.TestCase):
@@ -225,6 +226,65 @@ class StudySphereFlowTests(unittest.TestCase):
         self.assertEqual(login.headers["Location"], "/dashboard")
         self.assertEqual(other.get("/dashboard").status_code, 200)
         self.assertEqual(self._post("/logout", {}, client=other).status_code, 302)
+
+    def test_ai_test_generator_evaluation_and_isolation(self):
+        self.assertEqual(self.client.get("/tests/").status_code, 200)
+        self.assertEqual(self._post("/syllabus/subjects/add", {
+            "name": "DBMS", "code": "CS401", "color": "#6366f1", "target_percentage": "80",
+        }).status_code, 302)
+        with self.app.app_context():
+            subject_id = Subject.query.filter_by(name="DBMS").first().id
+
+        gen_resp = self._post("/tests/generate", {"subject_id": str(subject_id)})
+        self.assertEqual(gen_resp.status_code, 302)
+
+        with self.app.app_context():
+            attempt = TestAttempt.query.first()
+            self.assertIsNotNone(attempt)
+            self.assertEqual(attempt.total_questions, 10)
+            self.assertEqual(attempt.category, "In Progress")
+            questions = json.loads(attempt.questions_json)
+            self.assertEqual(len(questions), 10)
+            for q in questions:
+                self.assertEqual(len(q["options"]), 4)
+            attempt_id = attempt.id
+
+        self.assertEqual(self.client.get(f"/tests/{attempt_id}").status_code, 200)
+
+        answers_payload = {}
+        for idx, q in enumerate(questions):
+            c_idx = int(q["correct_index"])
+            answers_payload[f"q_{q['id']}"] = str(c_idx if idx < 3 else (c_idx + 1) % 4)
+
+        sub_resp = self._post(f"/tests/{attempt_id}/submit", answers_payload)
+        self.assertEqual(sub_resp.status_code, 302)
+
+        with self.app.app_context():
+            evaluated = db.session.get(TestAttempt, attempt_id)
+            self.assertEqual(evaluated.correct_count, 3)
+            self.assertEqual(evaluated.percentage, 30.0)
+            self.assertEqual(evaluated.category, "Weak")
+            weak_topics = json.loads(evaluated.weak_topics_json)
+            self.assertTrue(len(weak_topics) >= 1)
+            self.assertTrue(Mark.query.filter_by(subject_id=subject_id).count() >= 1)
+            self.assertTrue(Topic.query.filter_by(subject_id=subject_id).count() >= 1)
+
+        result_page = self.client.get(f"/tests/{attempt_id}")
+        self.assertEqual(result_page.status_code, 200)
+        self.assertIn(b"Explanation:", result_page.data)
+
+        self.assertEqual(self._post("/planner/generate", {}).status_code, 302)
+        with self.app.app_context():
+            self.assertTrue(StudyPlan.query.filter_by(subject_id=subject_id).count() >= 1)
+
+        other = self.app.test_client()
+        token = self._csrf(other, "/register")
+        self.assertEqual(other.post("/register", data={
+            "csrf_token": token, "name": "Other Tester",
+            "email": "tester2@example.test", "password": "securepass789",
+        }).status_code, 302)
+        self.assertEqual(other.get(f"/tests/{attempt_id}").status_code, 404)
+        self.assertEqual(self._post(f"/tests/{attempt_id}/submit", {}, client=other).status_code, 404)
 
 
 if __name__ == "__main__":
