@@ -111,20 +111,23 @@
 
 <section class="panel table-panel">
   <div class="panel-heading">
-    <div><h2>Topic Tracker</h2><p>Click any topic to generate an AI quiz, or manage completion status.</p></div>
-    <form method="get" class="filter-form">
-      <select name="status" onchange="this.form.submit()">
-        <option value="All" {% if status=='All' %}selected{% endif %}>All topics</option>
-        <option value="Pending" {% if status=='Pending' %}selected{% endif %}>Pending</option>
-        <option value="In Progress" {% if status=='In Progress' %}selected{% endif %}>In progress</option>
-        <option value="Completed" {% if status=='Completed' %}selected{% endif %}>Completed</option>
-      </select>
-    </form>
+    <div><h2>Topic Tracker</h2><p>Search any topic, launch Focus Mode, or click to generate an AI quiz.</p></div>
+    <div class="marks-toolbar-controls">
+      <input type="search" id="syllabusSearchInput" class="notes-search-input" placeholder="Search topics or units...">
+      <form method="get" class="filter-form">
+        <select name="status" onchange="this.form.submit()">
+          <option value="All" {% if status=='All' %}selected{% endif %}>All topics</option>
+          <option value="Pending" {% if status=='Pending' %}selected{% endif %}>Pending</option>
+          <option value="In Progress" {% if status=='In Progress' %}selected{% endif %}>In progress</option>
+          <option value="Completed" {% if status=='Completed' %}selected{% endif %}>Completed</option>
+        </select>
+      </form>
+    </div>
   </div>
   {% if topics %}
-    <div class="topic-card-grid">
+    <div class="topic-card-grid" id="syllabusTopicGrid">
       {% for topic in topics %}
-      <article class="topic-status-card topic-card-{{ topic.status|lower|replace(' ','-') }}">
+      <article class="topic-status-card topic-card-{{ topic.status|lower|replace(' ','-') }}" data-topic-text="{{ (topic.title ~ ' ' ~ topic.subject.name ~ ' ' ~ (topic.unit_name or '') ~ ' ' ~ topic.chapter_name)|lower }}">
         <div class="topic-card-head">
           <span class="topic-check {{ topic.status|lower|replace(' ','-') }}">{{ '✓' if topic.status == 'Completed' else ('◔' if topic.status == 'In Progress' else '○') }}</span>
           <div class="topic-info">
@@ -138,6 +141,7 @@
           <span>{{ topic.revision_count }} revision(s)</span>
         </div>
         <div class="topic-card-actions">
+          <a class="plan-focus-btn" href="{{ url_for('focus.index') }}">▶ Focus</a>
           <a class="small-link" href="{{ url_for('ai_test.topic_quiz', topic_id=topic.id) }}">✦ AI Quiz →</a>
           <details class="action-details">
             <summary>Edit</summary>
@@ -161,7 +165,7 @@
       {% endfor %}
     </div>
   {% else %}
-    <div class="empty-state compact"><span>▦</span><b>No topics in this view</b><small>Add syllabus topics or import your syllabus above.</small></div>
+    <div class="empty-state compact"><img class="empty-art-img" src="{{ url_for('static', filename='images/illustrations/empty-desk.svg') }}" alt="No topics yet"><b>No topics in this view</b><small>Add syllabus topics or import your syllabus above.</small></div>
   {% endif %}
 </section>
 
@@ -192,4 +196,14 @@
 {% endblock %}
 {% block scripts %}<script>
 makeDoughnutChart('syllabusChart', [{{ complete }}, {{ total - complete }}], ['Completed', 'Remaining'], ['#10b981', '#e9eaf4']);
+(() => {
+  const sIn = document.getElementById('syllabusSearchInput');
+  if (!sIn) return;
+  sIn.addEventListener('input', () => {
+    const q = sIn.value.trim().toLowerCase();
+    document.querySelectorAll('#syllabusTopicGrid .topic-status-card').forEach((card) => {
+      card.style.display = !q || (card.dataset.topicText || '').includes(q) ? '' : 'none';
+    });
+  });
+})();
 </script>{% endblock %}

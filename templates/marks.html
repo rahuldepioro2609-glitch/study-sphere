@@ -1,9 +1,178 @@
 {% extends "base.html" %}
 {% block title %}My Performance{% endblock %}{% block breadcrumb %}My Performance{% endblock %}
 {% block content %}
-<div class="page-heading"><div><div class="eyebrow">LEARN FROM EVERY RESULT</div><h1>My performance</h1><p>Track marks, spot patterns, and decide what to focus on next.</p></div><a class="btn-primary" href="#add-result">+ Add result</a></div>
-<div class="marks-layout"><section class="panel form-panel" id="add-result"><div class="panel-heading"><div><h2>Record an exam result</h2><p>We'll classify your score and update your insights.</p></div><span class="kpi-icon purple">◉</span></div>
-{% if subjects %}<form method="post" class="form-grid"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><label>Subject<select name="subject_id" required>{% for subject in subjects %}<option value="{{ subject.id }}">{{ subject.name }}{% if subject.code %} · {{ subject.code }}{% endif %}</option>{% endfor %}</select></label><label>Topic or exam name<input name="topic_name" required maxlength="160" placeholder="e.g. Normalization"></label><label>Maximum marks<input type="number" name="max_marks" required min=".01" step=".01" value="100"></label><label>Marks obtained<input type="number" name="obtained_marks" required min="0" step=".01" placeholder="e.g. 78"></label><label>Exam date<input type="date" name="exam_date" required value="{{ today.isoformat() if today is defined else '' }}"></label><div class="form-submit"><button class="btn-primary">Save & analyze <span>→</span></button></div></form>{% else %}<div class="empty-state"><span>▦</span><b>Add a subject first</b><small>Your results are grouped by subject.</small><a class="btn-primary" href="{{ url_for('syllabus.index') }}">Go to syllabus <span>→</span></a></div>{% endif %}</section>
-<aside class="panel advice-panel"><div class="panel-heading"><div><h2>Study insights</h2><p>Guidance based on your recorded results</p></div><span class="feature-icon purple">✦</span></div><div class="advice-list">{% for item in advice %}<div class="advice-item"><span>✦</span><p>{{ item }}</p></div>{% endfor %}</div><div class="classification-legend"><b>Score categories</b><span><i class="legend-dot weak"></i> 0–40% · Weak</span><span><i class="legend-dot average"></i> 41–70% · Average</span><span><i class="legend-dot strong"></i> 71–100% · Strong</span></div></aside></div>
-<section class="panel table-panel"><div class="panel-heading"><div><h2>Performance history</h2><p>{{ marks|length }} result{{ '' if marks|length == 1 else 's' }} saved</p></div></div>{% if marks %}<div class="table-responsive"><table class="data-table"><thead><tr><th>Topic / exam</th><th>Subject</th><th>Date</th><th>Score</th><th>Category</th><th>Actions</th></tr></thead><tbody>{% for mark in marks %}<tr><td><b>{{ mark.topic_name }}</b></td><td>{{ mark.subject.name }}</td><td>{{ mark.exam_date.strftime('%b %d, %Y') }}</td><td><b>{{ mark.obtained_marks|int if mark.obtained_marks == mark.obtained_marks|int else mark.obtained_marks }}/{{ mark.max_marks|int if mark.max_marks == mark.max_marks|int else mark.max_marks }}</b><small class="table-sub">{{ mark.percentage }}%</small></td><td><span class="status-tag {{ mark.category|lower }}">{{ mark.category }}</span></td><td><details class="action-details"><summary>Edit</summary><form method="post" action="{{ url_for('marks.edit', mark_id=mark.id) }}" class="inline-edit"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><label>Topic<input name="topic_name" required value="{{ mark.topic_name }}"></label><label>Subject<select name="subject_id">{% for subject in subjects %}<option value="{{ subject.id }}" {% if subject.id == mark.subject_id %}selected{% endif %}>{{ subject.name }}</option>{% endfor %}</select></label><label>Max<input name="max_marks" type="number" min=".01" step=".01" required value="{{ mark.max_marks }}"></label><label>Obtained<input name="obtained_marks" type="number" min="0" step=".01" required value="{{ mark.obtained_marks }}"></label><label>Date<input name="exam_date" type="date" required value="{{ mark.exam_date.isoformat() }}"></label><button class="btn-small">Save changes</button></form></details><form method="post" action="{{ url_for('marks.delete', mark_id=mark.id) }}" class="inline-form" onsubmit="return confirm('Delete this result?')"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="delete-link">Delete</button></form></td></tr>{% endfor %}</tbody></table></div>{% else %}<div class="empty-state compact"><span>◉</span><b>No results yet</b><small>Add your first result to begin tracking improvement.</small></div>{% endif %}</section>
+<div class="page-heading">
+  <div>
+    <div class="eyebrow">LEARN FROM EVERY RESULT</div>
+    <h1>My Performance</h1>
+    <p>Track marks, preview your score tier live, and filter weak topics instantly.</p>
+  </div>
+  <a class="btn-primary" href="#add-result">+ Add result</a>
+</div>
+
+<div class="marks-layout">
+  <section class="panel form-panel" id="add-result">
+    <div class="panel-heading">
+      <div><h2>Record an exam result</h2><p>We'll classify your score and update your insights.</p></div>
+      <span class="live-score-preview" id="liveScorePreview">Enter marks to preview</span>
+    </div>
+    {% if subjects %}
+    <form method="post" class="form-grid">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <label>Subject
+        <select name="subject_id" required>
+          {% for subject in subjects %}<option value="{{ subject.id }}">{{ subject.name }}{% if subject.code %} · {{ subject.code }}{% endif %}</option>{% endfor %}
+        </select>
+      </label>
+      <label>Topic or exam name
+        <input name="topic_name" required maxlength="160" placeholder="e.g. Normalization">
+      </label>
+      <label>Maximum marks
+        <input type="number" id="maxMarksInput" name="max_marks" required min=".01" step=".01" value="100">
+      </label>
+      <label>Marks obtained
+        <input type="number" id="obtainedMarksInput" name="obtained_marks" required min="0" step=".01" placeholder="e.g. 78">
+      </label>
+      <label>Exam date
+        <input type="date" name="exam_date" required value="{{ today.isoformat() if today is defined else '' }}">
+      </label>
+      <div class="form-submit"><button class="btn-primary">Save &amp; analyze <span>→</span></button></div>
+    </form>
+    {% else %}
+    <div class="empty-state">
+      <img class="empty-art-img" src="{{ url_for('static', filename='images/illustrations/empty-desk.svg') }}" alt="Add a subject">
+      <b>Add a subject first</b>
+      <small>Your results are grouped by subject.</small>
+      <a class="btn-primary" href="{{ url_for('syllabus.index') }}">Go to syllabus <span>→</span></a>
+    </div>
+    {% endif %}
+  </section>
+
+  <aside class="panel advice-panel">
+    <div class="panel-heading"><div><h2>Study insights</h2><p>Guidance based on your recorded results</p></div><span class="feature-icon purple">✦</span></div>
+    <div class="advice-list">
+      {% for item in advice %}<div class="advice-item"><span>✦</span><p>{{ item }}</p></div>{% endfor %}
+    </div>
+    <div class="classification-legend">
+      <b>Score categories</b>
+      <span><i class="legend-dot weak"></i> 0–40% · Weak</span>
+      <span><i class="legend-dot average"></i> 41–70% · Average</span>
+      <span><i class="legend-dot strong"></i> 71–100% · Strong</span>
+    </div>
+  </aside>
+</div>
+
+<section class="panel table-panel">
+  <div class="panel-heading">
+    <div><h2>Performance history</h2><p>{{ marks|length }} result{{ '' if marks|length == 1 else 's' }} saved</p></div>
+    {% if marks %}
+    <div class="marks-toolbar-controls">
+      <input type="search" id="marksSearchInput" class="notes-search-input" placeholder="Search exam or subject...">
+      <div class="task-filter-pills" style="border:0;padding:0;">
+        <button type="button" class="task-filter-btn active" data-mfilter="all">All</button>
+        <button type="button" class="task-filter-btn" data-mfilter="strong">Strong</button>
+        <button type="button" class="task-filter-btn" data-mfilter="average">Average</button>
+        <button type="button" class="task-filter-btn" data-mfilter="weak">Weak</button>
+      </div>
+    </div>
+    {% endif %}
+  </div>
+  {% if marks %}
+  <div class="table-responsive">
+    <table class="data-table" id="marksTable">
+      <thead><tr><th>Topic / exam</th><th>Subject</th><th>Date</th><th>Score</th><th>Category</th><th>Actions</th></tr></thead>
+      <tbody>
+        {% for mark in marks %}
+        <tr data-mark-text="{{ (mark.topic_name ~ ' ' ~ mark.subject.name)|lower }}" data-mark-cat="{{ mark.category|lower }}">
+          <td><b>{{ mark.topic_name }}</b></td>
+          <td>{{ mark.subject.name }}</td>
+          <td>{{ mark.exam_date.strftime('%b %d, %Y') }}</td>
+          <td>
+            <b>{{ mark.obtained_marks|int if mark.obtained_marks == mark.obtained_marks|int else mark.obtained_marks }}/{{ mark.max_marks|int if mark.max_marks == mark.max_marks|int else mark.max_marks }}</b>
+            <small class="table-sub">{{ mark.percentage }}%</small>
+            <div class="score-mini-bar"><span class="{{ mark.category|lower }}" style="width:{{ [mark.percentage, 100]|min }}%"></span></div>
+          </td>
+          <td><span class="status-tag {{ mark.category|lower }}">{{ mark.category }}</span></td>
+          <td>
+            <details class="action-details"><summary>Edit</summary>
+              <form method="post" action="{{ url_for('marks.edit', mark_id=mark.id) }}" class="inline-edit">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <label>Topic<input name="topic_name" required value="{{ mark.topic_name }}"></label>
+                <label>Subject<select name="subject_id">{% for subject in subjects %}<option value="{{ subject.id }}" {% if subject.id == mark.subject_id %}selected{% endif %}>{{ subject.name }}</option>{% endfor %}</select></label>
+                <label>Max<input name="max_marks" type="number" min=".01" step=".01" required value="{{ mark.max_marks }}"></label>
+                <label>Obtained<input name="obtained_marks" type="number" min="0" step=".01" required value="{{ mark.obtained_marks }}"></label>
+                <label>Date<input name="exam_date" type="date" required value="{{ mark.exam_date.isoformat() }}"></label>
+                <button class="btn-small">Save changes</button>
+              </form>
+            </details>
+            <form method="post" action="{{ url_for('marks.delete', mark_id=mark.id) }}" class="inline-form" onsubmit="return confirm('Delete this result?')">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <button class="delete-link">Delete</button>
+            </form>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <div class="empty-state compact">
+    <img class="empty-art-img" src="{{ url_for('static', filename='images/illustrations/empty-desk.svg') }}" alt="No results yet">
+    <b>No results yet</b>
+    <small>Add your first result to begin tracking improvement.</small>
+  </div>
+  {% endif %}
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(() => {
+  const maxIn = document.getElementById('maxMarksInput');
+  const obtIn = document.getElementById('obtainedMarksInput');
+  const preview = document.getElementById('liveScorePreview');
+  function updatePreview() {
+    if (!maxIn || !obtIn || !preview) return;
+    const mx = parseFloat(maxIn.value);
+    const ob = parseFloat(obtIn.value);
+    if (!mx || mx <= 0 || Number.isNaN(ob) || obtIn.value === '') {
+      preview.className = 'live-score-preview';
+      preview.textContent = 'Enter marks to preview';
+      return;
+    }
+    if (ob > mx || ob < 0) {
+      preview.className = 'live-score-preview weak';
+      preview.textContent = 'Check marks (0 to Max)';
+      return;
+    }
+    const pct = Math.round((ob / mx) * 1000) / 10;
+    const tier = pct <= 40 ? 'weak' : (pct <= 70 ? 'average' : 'strong');
+    const label = tier.charAt(0).toUpperCase() + tier.slice(1);
+    preview.className = 'live-score-preview ' + tier;
+    preview.textContent = `${pct}% · ${label}`;
+  }
+  maxIn?.addEventListener('input', updatePreview);
+  obtIn?.addEventListener('input', updatePreview);
+
+  const searchIn = document.getElementById('marksSearchInput');
+  let activeCat = 'all';
+  function filterMarks() {
+    const q = (searchIn?.value || '').trim().toLowerCase();
+    document.querySelectorAll('#marksTable tbody tr').forEach((tr) => {
+      const okText = !q || (tr.dataset.markText || '').includes(q);
+      const okCat = activeCat === 'all' || tr.dataset.markCat === activeCat;
+      tr.style.display = (okText && okCat) ? '' : 'none';
+    });
+  }
+  searchIn?.addEventListener('input', filterMarks);
+  document.querySelectorAll('[data-mfilter]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('[data-mfilter]').forEach((b) => b.classList.remove('active'));
+      btn.classList.add('active');
+      activeCat = btn.dataset.mfilter;
+      filterMarks();
+    });
+  });
+})();
+</script>
 {% endblock %}
