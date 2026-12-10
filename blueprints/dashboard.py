@@ -158,7 +158,10 @@ def save_exam_countdown():
         return redirect(url_for("dashboard.index"))
 
     exam_name = (request.form.get("exam_name") or "").strip()[:120]
-    exam_date = parse_date(request.form.get("next_exam_date"))
+    try:
+        exam_date = parse_date(request.form.get("next_exam_date"), "Exam date", optional=True)
+    except ValueError:
+        exam_date = None
     if not exam_date:
         flash("Please choose a valid exam date.", "error")
         return redirect(url_for("dashboard.index"))

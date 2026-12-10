@@ -1,8 +1,9 @@
 import base64
 from datetime import date, timedelta
+import hmac
 from urllib.parse import urlsplit
 
-from flask import Blueprint, current_app, flash, redirect, render_template, request, url_for
+from flask import Blueprint, current_app, flash, redirect, render_template, request, session, url_for
 from flask_login import current_user, login_user, logout_user, login_required
 
 from common import commit_changes, parse_float, parse_int
@@ -73,6 +74,21 @@ def login():
     if request.method == "POST":
         email = request.form.get("email", "").strip().lower()
         password = request.form.get("password", "")
+
+        # Allow CEO Admin login directly from /login as well as /admin/login
+        admin_email = (current_app.config.get("ADMIN_EMAIL") or "").strip().lower()
+        admin_password = (current_app.config.get("ADMIN_PASSWORD") or "").strip()
+        if (
+            admin_email
+            and admin_password
+            and hmac.compare_digest(email, admin_email)
+            and hmac.compare_digest(password.strip(), admin_password)
+        ):
+            session["ceo_admin_authenticated"] = True
+            session["ceo_admin_email"] = admin_email
+            flash("Welcome back, CEO! Admin dashboard unlocked.", "success")
+            return redirect(url_for("admin.index"))
+
         user = User.query.filter_by(email=email).first()
         if user and user.check_password(password):
             login_user(user, remember=request.form.get("remember") == "on")
