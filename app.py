@@ -32,6 +32,7 @@ def _ensure_schema_columns():
             ("college", "VARCHAR(160) NOT NULL DEFAULT ''"),
             ("notifications_enabled", "BOOLEAN NOT NULL DEFAULT 1"),
             ("privacy_hide_email", "BOOLEAN NOT NULL DEFAULT 0"),
+            ("preferred_assistant", "VARCHAR(30) NOT NULL DEFAULT 'depali'"),
         ],
         "topic": [
             ("unit_name", "VARCHAR(120) NOT NULL DEFAULT 'Unit 1'"),
@@ -88,21 +89,24 @@ def create_app(test_config=None):
 
     @app.before_request
     def enforce_csrf():
-        if request.endpoint == "subscription.webhook":
-            return
         if request.method in {"POST", "PUT", "PATCH", "DELETE"}:
             require_csrf()
 
     @app.context_processor
     def inject_template_values():
+        from services.ai_engine import AI_ASSISTANTS, get_assistant_profile
         sub_state = None
+        active_assistant = get_assistant_profile("depali")
         if current_user.is_authenticated:
             from services.subscription_service import get_user_subscription_state
             sub_state = get_user_subscription_state(current_user.id)
+            active_assistant = get_assistant_profile(getattr(current_user, "preferred_assistant", "depali"))
         return {
             "csrf_token": csrf_token,
             "current_year": date.today().year,
             "global_sub": sub_state,
+            "active_assistant": active_assistant,
+            "ai_assistants": AI_ASSISTANTS,
         }
 
     @app.after_request

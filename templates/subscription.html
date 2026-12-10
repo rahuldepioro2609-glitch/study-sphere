@@ -14,8 +14,10 @@
       <span class="sub-status-badge status-{{ sub_state.status|lower }}">{{ sub_state.status }}</span>
       {% if sub_state.is_premium and sub_state.expires_at %}
       <p>Valid until {{ sub_state.expires_at.strftime('%d %b %Y') }} · {{ sub_state.days_remaining }} day(s) remaining</p>
+      {% elif sub_state.status == 'PENDING' %}
+      <p>Your UPI UTR is submitted and awaiting verification.</p>
       {% else %}
-      <p>Upgrade anytime — transparent INR pricing, zero hidden fees.</p>
+      <p>Pay directly via UPI (GPay, PhonePe, Paytm, BHIM) — zero gateway fee.</p>
       {% endif %}
     </div>
   </div>
@@ -55,11 +57,11 @@
       <span>/ {{ 'forever' if plan.code == 'free' else ('month' if plan.code == 'monthly' else 'year') }}</span>
     </div>
     {% if plan.code == 'yearly' %}
-    <div class="sub-price-sub">Just <b>₹50 / month</b> · Billed ₹600 once for 12 months (Save ₹840)</div>
+    <div class="sub-price-sub">Just <b>₹50 / month</b> · One-time UPI payment of ₹600 for 12 months (Save ₹840)</div>
     {% elif plan.code == 'monthly' %}
-    <div class="sub-price-sub">Billed ₹120 for 1 month (30 days) · No auto-debit mandate</div>
+    <div class="sub-price-sub">One-time UPI payment of ₹120 for 30 days · No auto-debit</div>
     {% else %}
-    <div class="sub-price-sub">No credit card required · No expiry</div>
+    <div class="sub-price-sub">No payment required · No expiry</div>
     {% endif %}
 
     <div class="sub-cta-wrap">
@@ -68,8 +70,8 @@
       {% elif plan.code == 'free' %}
       <button type="button" class="btn-outline wide" disabled>Included Free Tier</button>
       {% else %}
-      <button type="button" class="btn-primary wide sub-checkout-btn" data-plan="{{ plan.code }}" data-label="{{ plan.name }} (₹{{ plan.price }})">
-        {{ 'Get Monthly Plan' if plan.code == 'monthly' else 'Get Yearly Plan' }} →
+      <button type="button" class="btn-primary wide sub-upi-select-btn" data-plan="{{ plan.code }}">
+        {{ 'Pay ₹120 via UPI' if plan.code == 'monthly' else 'Pay ₹600 via UPI' }} →
       </button>
       {% endif %}
     </div>
@@ -86,18 +88,76 @@
   {% endfor %}
 </div>
 
+<section id="upiPayCard" class="panel upi-pay-card">
+  <div class="panel-heading">
+    <div>
+      <div class="eyebrow">DIRECT UPI PAYMENT &amp; UTR VERIFICATION</div>
+      <h2>Pay via UPI &amp; Submit UTR Number</h2>
+      <p>Scan the QR code or pay to our UPI ID using Google Pay, PhonePe, Paytm, or BHIM — then enter your 12-digit UTR number to verify.</p>
+    </div>
+    <div class="upi-plan-switch">
+      <button type="button" class="upi-plan-pill" data-upi-plan="monthly">Monthly · ₹120</button>
+      <button type="button" class="upi-plan-pill active" data-upi-plan="yearly">Yearly · ₹600</button>
+    </div>
+  </div>
+
+  <div class="upi-pay-grid">
+    <div class="upi-qr-box">
+      <div class="upi-qr-frame">
+        <img id="upiQrImg" src="{{ upi_plans.yearly.qr_url }}" alt="StudySphere UPI QR Code" width="200" height="200">
+      </div>
+      <div class="upi-amount-badge">
+        <small id="upiPlanLabel">Yearly Premium (365 days)</small>
+        <strong id="upiAmountText">₹600</strong>
+      </div>
+      <div class="upi-id-row">
+        <div>
+          <small>UPI ID ({{ upi_payee_name }})</small>
+          <code id="upiIdValue">{{ upi_id }}</code>
+        </div>
+        <button type="button" id="copyUpiBtn" class="btn-outline btn-small">Copy UPI ID</button>
+      </div>
+      <a id="upiDeepLink" href="{{ upi_plans.yearly.intent }}" class="btn-outline wide">Open in UPI App (GPay / PhonePe / Paytm) ↗</a>
+    </div>
+
+    <div class="upi-utr-box">
+      <h3>Step 2 · Verify Your UPI Payment</h3>
+      <p class="upi-steps-note">After completing the payment in your UPI app, copy the <b>12-digit UTR / Reference Number</b> from your payment receipt and submit it below.</p>
+      <form id="upiUtrForm" method="post" action="{{ url_for('subscription.submit_utr') }}" class="form-stack">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" id="upiPlanInput" name="plan_code" value="yearly">
+        <label>Selected Plan
+          <input id="upiPlanReadonly" type="text" value="Yearly Premium — ₹600 (365 days)" readonly>
+        </label>
+        <label>12-Digit UPI UTR / Reference Number *
+          <input id="utrNumberInput" name="utr_number" type="text" required minlength="12" maxlength="22" pattern="[A-Za-z0-9\s\-]{12,26}" placeholder="e.g. 434512345678" autocomplete="off">
+          <small>Found in GPay (UPI Transaction ID), PhonePe (UTR), or Paytm (UPI Ref No.)</small>
+        </label>
+        <label>Your UPI ID (Optional)
+          <input id="payerUpiInput" name="payer_upi" type="text" maxlength="80" placeholder="e.g. yourname@okaxis">
+        </label>
+        <button type="submit" id="upiSubmitBtn" class="btn-primary wide">Submit UTR for Verification →</button>
+      </form>
+      <div class="upi-verify-note">
+        <span>🛡️</span>
+        <small>Every UTR is checked against received UPI settlements to prevent duplicates. Once verified, your Premium plan &amp; PDF invoice activate automatically.</small>
+      </div>
+    </div>
+  </div>
+</section>
+
 <div class="sub-trust-strip">
-  <div><span>🛡️</span><div><b>Secure Payment</b><small>Razorpay HMAC-SHA256 verified</small></div></div>
-  <div><span>🔄</span><div><b>Cancel Anytime</b><small>No hidden charges or auto-debit</small></div></div>
-  <div><span>🎁</span><div><b>Instant Access</b><small>Activated right after verification</small></div></div>
-  <div><span>🎧</span><div><b>Student Support</b><small>Dedicated billing &amp; study help</small></div></div>
+  <div><span>📱</span><div><b>Any UPI App</b><small>GPay, PhonePe, Paytm &amp; BHIM</small></div></div>
+  <div><span>🛡️</span><div><b>UTR Verified</b><small>Unique reference check &amp; receipt</small></div></div>
+  <div><span>🔄</span><div><b>No Auto-Debit</b><small>One-time payment, cancel anytime</small></div></div>
+  <div><span>🎧</span><div><b>Fast Activation</b><small>Verified quickly with PDF invoice</small></div></div>
 </div>
 
 {% if sub_state.is_premium %}
 <div class="panel sub-manage-panel">
   <div>
     <h2>Manage Active Membership</h2>
-    <p>You are on <b>{{ sub_state.plan_name }}</b> (Started {{ sub_state.starts_at.strftime('%d %b %Y') if sub_state.starts_at else '—' }} · Expires {{ sub_state.expires_at.strftime('%d %b %Y') if sub_state.expires_at else '—' }}). One-time payments never auto-charge.</p>
+    <p>You are on <b>{{ sub_state.plan_name }}</b> (Started {{ sub_state.starts_at.strftime('%d %b %Y') if sub_state.starts_at else '—' }} · Expires {{ sub_state.expires_at.strftime('%d %b %Y') if sub_state.expires_at else '—' }}). One-time UPI payments never auto-charge.</p>
   </div>
   <form method="post" action="{{ url_for('subscription.cancel') }}" onsubmit="return confirm('Cancel your active subscription?');">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
@@ -106,21 +166,63 @@
 </div>
 {% endif %}
 
-{% if not razorpay_configured %}
-<div class="panel sub-config-note">
-  <b>Razorpay Test/Live Mode Notice:</b> Set <code>RAZORPAY_KEY_ID</code>, <code>RAZORPAY_KEY_SECRET</code>, and <code>RAZORPAY_WEBHOOK_SECRET</code> in your environment variables to enable live Razorpay checkout. Subscriptions are never activated without server-side payment signature verification.
-</div>
+{% if is_admin %}
+<section class="panel table-panel" style="margin-top:16px;border-color:#c7d2fe;">
+  <div class="panel-heading">
+    <div>
+      <div class="eyebrow">ADMIN VERIFICATION QUEUE</div>
+      <h2>Pending UPI / UTR Approvals ({{ pending_verifications|length }})</h2>
+      <p>Match the 12-digit UTR number in your UPI bank statement, then approve to activate Premium immediately.</p>
+    </div>
+  </div>
+  {% if pending_verifications %}
+  <div style="overflow-x:auto;">
+    <table class="data-table">
+      <thead><tr><th>Date</th><th>Student</th><th>Plan</th><th>Amount</th><th>UTR Number</th><th>Notes</th><th>Action</th></tr></thead>
+      <tbody>
+        {% for item in pending_verifications %}
+        <tr>
+          <td>{{ item.tx.created_at.strftime('%d %b %Y, %H:%M') }}</td>
+          <td><b>{{ item.user_name }}</b><span class="table-sub">{{ item.user_email }}</span></td>
+          <td>{{ item.plan_name }}</td>
+          <td><b>₹{{ item.tx.amount }}</b></td>
+          <td><code>{{ item.tx.gateway_payment_id }}</code></td>
+          <td><span class="table-sub">{{ item.tx.failure_reason or '—' }}</span></td>
+          <td>
+            <form method="post" action="{{ url_for('subscription.admin_verify', tx_id=item.tx.id) }}" class="inline-form">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <input type="hidden" name="action" value="approve">
+              <button type="submit" class="btn-small">✓ Verify &amp; Activate</button>
+            </form>
+            <form method="post" action="{{ url_for('subscription.admin_verify', tx_id=item.tx.id) }}" class="inline-form" onsubmit="return confirm('Reject this UTR payment?');">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <input type="hidden" name="action" value="reject">
+              <button type="submit" class="delete-link">✕ Reject</button>
+            </form>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <div class="empty-state compact">
+    <span>✓</span><b>No pending UTR verifications</b>
+    <small>New UPI submissions will appear here for one-click approval.</small>
+  </div>
+  {% endif %}
+</section>
 {% endif %}
 
 <section class="panel table-panel" style="margin-top:16px;">
   <div class="panel-heading">
-    <div><h2>Payment &amp; Transaction History</h2><p>Verified receipts and checkout records for your account</p></div>
+    <div><h2>Payment &amp; Transaction History</h2><p>Your UPI submissions, UTR verification status, and downloadable PDF receipts</p></div>
     <a class="small-link" href="{{ url_for('settings.support') }}">Payment help →</a>
   </div>
   {% if transactions %}
   <div style="overflow-x:auto;">
     <table class="data-table">
-      <thead><tr><th>Date</th><th>Order ID</th><th>Payment ID</th><th>Amount</th><th>Status</th><th>Invoice</th></tr></thead>
+      <thead><tr><th>Date</th><th>Order Ref</th><th>UTR Number</th><th>Amount</th><th>Status</th><th>Invoice</th></tr></thead>
       <tbody>
         {% for tx in transactions %}
         <tr>
@@ -128,7 +230,7 @@
           <td><code>{{ tx.gateway_order_id }}</code></td>
           <td><code>{{ tx.gateway_payment_id or '—' }}</code></td>
           <td><b>₹{{ tx.amount }} {{ tx.currency }}</b></td>
-          <td><span class="status-tag {{ 'completed' if tx.status == 'PAID' else ('pending' if tx.status == 'PENDING' else 'weak') }}">{{ tx.status }}</span></td>
+          <td><span class="status-tag {{ 'completed' if tx.status == 'PAID' else ('pending' if tx.status == 'PENDING' else 'weak') }}">{{ 'VERIFIED' if tx.status == 'PAID' else ('PENDING VERIFICATION' if tx.status == 'PENDING' else tx.status) }}</span></td>
           <td>
             {% if tx.status == 'PAID' %}
             <a class="small-link" href="{{ url_for('subscription.download_invoice', tx_id=tx.id) }}">Download PDF</a>
@@ -143,19 +245,28 @@
   </div>
   {% else %}
   <div class="empty-state compact">
-    <span>💳</span><b>No transactions yet</b>
-    <small>Your verified payments and downloadable PDF invoices will appear here.</small>
+    <span>📱</span><b>No UPI transactions yet</b>
+    <small>Select a plan above, pay via UPI, and submit your UTR number to unlock Pro.</small>
   </div>
   {% endif %}
 </section>
 <div id="subToast" class="sub-toast" hidden></div>
 {% endblock %}
 {% block scripts %}
-<script src="https://checkout.razorpay.com/v1/checkout.js"></script>
 <script>
 (() => {
+  const upiPlans = {{ upi_plans|tojson }};
   const csrf = document.querySelector('meta[name="csrf-token"]')?.content || "";
   const toast = document.getElementById("subToast");
+  const qrImg = document.getElementById("upiQrImg");
+  const planLabel = document.getElementById("upiPlanLabel");
+  const amountText = document.getElementById("upiAmountText");
+  const deepLink = document.getElementById("upiDeepLink");
+  const planInput = document.getElementById("upiPlanInput");
+  const planReadonly = document.getElementById("upiPlanReadonly");
+  const utrInput = document.getElementById("utrNumberInput");
+  const payCard = document.getElementById("upiPayCard");
+
   function showToast(msg, isError = false) {
     if (!toast) return;
     toast.textContent = msg;
@@ -164,88 +275,86 @@
     window.setTimeout(() => { toast.hidden = true; }, 5000);
   }
 
-  document.querySelectorAll(".sub-toggle-btn").forEach((btn) => {
-    btn.addEventListener("click", () => {
-      document.querySelectorAll(".sub-toggle-btn").forEach((b) => b.classList.remove("active"));
-      btn.classList.add("active");
-      const target = btn.dataset.highlight;
-      document.querySelectorAll("[data-plan-card]").forEach((card) => {
-        card.classList.toggle("sub-plan-featured", card.dataset.planCard === target);
-      });
+  function selectUpiPlan(code, shouldScroll = false) {
+    const plan = upiPlans[code] || upiPlans.yearly;
+    if (!plan) return;
+    document.querySelectorAll(".upi-plan-pill").forEach((b) => {
+      b.classList.toggle("active", b.dataset.upiPlan === plan.code);
     });
+    document.querySelectorAll(".sub-toggle-btn").forEach((b) => {
+      b.classList.toggle("active", b.dataset.highlight === plan.code);
+    });
+    document.querySelectorAll("[data-plan-card]").forEach((card) => {
+      card.classList.toggle("sub-plan-featured", card.dataset.planCard === plan.code);
+    });
+    if (qrImg) qrImg.src = plan.qr_url;
+    if (planLabel) planLabel.textContent = `${plan.name} (${plan.duration_days} days)`;
+    if (amountText) amountText.textContent = `₹${plan.price}`;
+    if (deepLink) deepLink.href = plan.intent;
+    if (planInput) planInput.value = plan.code;
+    if (planReadonly) planReadonly.value = `${plan.name} — ₹${plan.price} (${plan.duration_days} days)`;
+    if (shouldScroll && payCard) {
+      payCard.scrollIntoView({behavior: "smooth", block: "start"});
+      if (utrInput) window.setTimeout(() => utrInput.focus(), 450);
+    }
+  }
+
+  document.querySelectorAll(".sub-toggle-btn").forEach((btn) => {
+    btn.addEventListener("click", () => selectUpiPlan(btn.dataset.highlight, false));
+  });
+  document.querySelectorAll(".upi-plan-pill").forEach((btn) => {
+    btn.addEventListener("click", () => selectUpiPlan(btn.dataset.upiPlan, false));
+  });
+  document.querySelectorAll(".sub-upi-select-btn").forEach((btn) => {
+    btn.addEventListener("click", () => selectUpiPlan(btn.dataset.plan, true));
   });
 
-  document.querySelectorAll(".sub-checkout-btn").forEach((btn) => {
-    btn.addEventListener("click", async () => {
-      const planCode = btn.dataset.plan;
-      const origText = btn.textContent;
-      btn.disabled = true;
-      btn.textContent = "Creating secure order…";
+  const copyBtn = document.getElementById("copyUpiBtn");
+  const upiIdEl = document.getElementById("upiIdValue");
+  if (copyBtn && upiIdEl) {
+    copyBtn.addEventListener("click", async () => {
       try {
-        const res = await fetch("/subscription/create-order", {
-          method: "POST",
-          headers: {"Content-Type": "application/json", "X-CSRF-Token": csrf},
-          body: JSON.stringify({plan_code: planCode}),
-        });
-        const data = await res.json();
-        if (!res.ok) {
-          showToast(data.error || "Unable to initiate checkout.", true);
-          btn.disabled = false;
-          btn.textContent = origText;
-          return;
-        }
-        const order = data.order;
-        if (typeof Razorpay === "undefined") {
-          showToast("Razorpay Checkout script failed to load. Check your connection.", true);
-          btn.disabled = false;
-          btn.textContent = origText;
-          return;
-        }
-        const rzp = new Razorpay({
-          key: order.key_id,
-          amount: order.amount,
-          currency: order.currency,
-          name: "StudySphere",
-          description: `${order.plan_name} (₹${order.amount_inr}/${order.billing_interval})`,
-          order_id: order.order_id,
-          prefill: data.prefill,
-          theme: {color: "#6366f1"},
-          handler: async (response) => {
-            showToast("Verifying payment on server…");
-            const vRes = await fetch("/subscription/verify-payment", {
-              method: "POST",
-              headers: {"Content-Type": "application/json", "X-CSRF-Token": csrf},
-              body: JSON.stringify({
-                razorpay_order_id: response.razorpay_order_id,
-                razorpay_payment_id: response.razorpay_payment_id,
-                razorpay_signature: response.razorpay_signature,
-              }),
-            });
-            const vData = await vRes.json();
-            if (vRes.ok && vData.success) {
-              showToast(vData.message || "Premium activated!");
-              window.setTimeout(() => window.location.reload(), 900);
-            } else {
-              showToast(vData.error || "Payment verification failed.", true);
-              btn.disabled = false;
-              btn.textContent = origText;
-            }
-          },
-          modal: {
-            ondismiss: () => {
-              btn.disabled = false;
-              btn.textContent = origText;
-            }
-          }
-        });
-        rzp.open();
+        await navigator.clipboard.writeText(upiIdEl.textContent.trim());
+        showToast("UPI ID copied! Open GPay, PhonePe, or Paytm to pay.");
       } catch {
-        showToast("Network error while starting checkout.", true);
-        btn.disabled = false;
-        btn.textContent = origText;
+        showToast("Copy failed — please copy UPI ID manually.", true);
       }
     });
-  });
+  }
+
+  const form = document.getElementById("upiUtrForm");
+  const submitBtn = document.getElementById("upiSubmitBtn");
+  if (form) {
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const utr = (utrInput?.value || "").trim();
+      const planCode = planInput?.value || "yearly";
+      const payerUpi = (document.getElementById("payerUpiInput")?.value || "").trim();
+      if (!utr) return;
+      submitBtn.disabled = true;
+      submitBtn.textContent = "Submitting UTR…";
+      try {
+        const res = await fetch("/subscription/submit-utr", {
+          method: "POST",
+          headers: {"Content-Type": "application/json", "X-CSRF-Token": csrf},
+          body: JSON.stringify({plan_code: planCode, utr_number: utr, payer_upi: payerUpi}),
+        });
+        const data = await res.json();
+        if (res.ok && data.success) {
+          showToast(data.message || "UTR submitted for verification!");
+          window.setTimeout(() => window.location.reload(), 950);
+        } else {
+          showToast(data.error || "Invalid UTR number.", true);
+          submitBtn.disabled = false;
+          submitBtn.textContent = "Submit UTR for Verification →";
+        }
+      } catch {
+        showToast("Network error while submitting UTR.", true);
+        submitBtn.disabled = false;
+        submitBtn.textContent = "Submit UTR for Verification →";
+      }
+    });
+  }
 })();
 </script>
 {% endblock %}

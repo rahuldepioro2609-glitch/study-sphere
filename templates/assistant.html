@@ -1,11 +1,11 @@
 {% extends "base.html" %}
-{% block title %}Depali AI Assistant{% endblock %}{% block breadcrumb %}Depali AI Assistant{% endblock %}
+{% block title %}Your AI Assistant{% endblock %}{% block breadcrumb %}Your AI Assistant{% endblock %}
 {% block content %}
 <div class="page-heading">
   <div>
     <div class="eyebrow">POWERED BY GOOGLE GEMINI</div>
-    <h1>Depali AI Assistant</h1>
-    <p>Your personal female AI study mentor — knows your syllabus, weak topics, and study goals.</p>
+    <h1>Your AI Assistant</h1>
+    <p>Choose your favorite StudySphere AI mentor — synced with your syllabus, weak topics, and study goals.</p>
   </div>
   <div class="heading-actions">
     <a class="btn-outline" href="{{ url_for('ai_test.index') }}">✦ AI Quiz</a>
@@ -16,44 +16,59 @@
   </div>
 </div>
 
+<section class="panel mentor-picker-panel">
+  <div class="mentor-picker-head">
+    <div>
+      <h2>Select Your AI Mentor</h2>
+      <p>Switch anytime between Rushda, Priyanka, Deepika, and Depali — your active mentor stays with you across StudySphere.</p>
+    </div>
+    <span class="pill pale-green" id="activeMentorPill">Active: {{ mentor.name }}</span>
+  </div>
+  <div class="mentor-grid">
+    {% for item in assistants %}
+    <button type="button"
+      class="mentor-card {% if item.key == mentor.key %}active{% endif %}"
+      data-mentor-select="{{ item.key }}"
+      data-mentor-name="{{ item.name }}"
+      data-mentor-title="{{ item.title }}"
+      data-mentor-role="{{ item.role }}"
+      data-mentor-avatar="{{ item.avatar }}">
+      <span class="mentor-check" aria-hidden="true">✓</span>
+      <span class="mentor-avatar-ring" style="--mentor-accent: {{ item.accent }}">
+        <img src="{{ item.avatar }}" alt="{{ item.name }}" onerror="this.style.display='none';this.nextElementSibling.style.display='grid';">
+        <span class="mentor-avatar-fallback" style="display:none;background:{{ item.accent }}">{{ item.name[:1] }}</span>
+      </span>
+      <b>{{ item.name }}</b>
+      <small>{{ item.role }}</small>
+    </button>
+    {% endfor %}
+  </div>
+</section>
+
 <div class="depali-page-grid">
   <section class="panel depali-chat-panel">
     <div class="depali-chat-header">
-      <div class="depali-avatar-badge" aria-hidden="true">
-        <svg viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
-          <circle cx="32" cy="32" r="32" fill="url(#depaliGradPage)"/>
-          <path d="M18 30C18 19 24 14 32 14C40 14 46 19 46 30C46 36 44 41 42 44H22C20 41 18 36 18 30Z" fill="#2e1065"/>
-          <circle cx="32" cy="31" r="10.5" fill="#fde68a"/>
-          <path d="M22 28C24 22 29 20 35 21C39 22 41 25 42 29C38 26 31 25 22 28Z" fill="#2e1065"/>
-          <circle cx="28.5" cy="31.5" r="1.4" fill="#1e1b4b"/>
-          <circle cx="35.5" cy="31.5" r="1.4" fill="#1e1b4b"/>
-          <path d="M29 36C30.8 37.6 33.2 37.6 35 36" stroke="#b45309" stroke-width="1.6" stroke-linecap="round"/>
-          <path d="M17 55C19 46 25 43 32 43C39 43 45 46 47 55" fill="#ffffff" fill-opacity="0.92"/>
-          <defs>
-            <linearGradient id="depaliGradPage" x1="0" y1="0" x2="64" y2="64" gradientUnits="userSpaceOnUse">
-              <stop stop-color="#8b5cf6"/>
-              <stop offset="1" stop-color="#ec4899"/>
-            </linearGradient>
-          </defs>
-        </svg>
+      <div class="depali-avatar-badge mentor-header-photo" aria-hidden="true">
+        <img id="mentorHeaderImg" src="{{ mentor.avatar }}" alt="{{ mentor.name }}" onerror="this.style.display='none';this.nextElementSibling.style.display='grid';">
+        <span id="mentorHeaderFallback" class="mentor-avatar-fallback" style="display:none;background:{{ mentor.accent }}">{{ mentor.name[:1] }}</span>
       </div>
       <div>
-        <h2>Depali <span class="depali-online-pill">● Online</span></h2>
-        <p>Personal Study Mentor · English, Hindi &amp; Hinglish</p>
+        <h2><span id="mentorHeaderName">{{ mentor.name }}</span> <span class="depali-online-pill">● Online</span></h2>
+        <p id="mentorHeaderRole">{{ mentor.role }} · English, Hindi &amp; Hinglish</p>
       </div>
     </div>
 
     <div class="depali-messages" id="depaliPageMessages">
       {% if not messages %}
       <div class="depali-bubble assistant">
-        <div class="depali-bubble-meta"><b>Depali AI Assistant</b> · Ready to help</div>
-        <div class="depali-bubble-text">Hi {{ current_user.name }}! Main <b>Depali</b> hoon, aapki StudySphere AI Assistant. Aap mujhse kisi bhi subject ka concept, weak topics par revision strategy, ya quick memory tricks pooch sakte ho.</div>
+        <div class="depali-bubble-meta"><b id="mentorWelcomeTitle">{{ mentor.title }}</b> · Ready to help</div>
+        <div class="depali-bubble-text" id="mentorWelcomeText">Hi {{ current_user.name }}! Main <b>{{ mentor.name }}</b> hoon, aapki StudySphere AI Assistant. Aap mujhse kisi bhi subject ka concept, weak topics par revision strategy, ya quick memory tricks pooch sakte ho.</div>
       </div>
       {% endif %}
       {% for msg in messages %}
       <div class="depali-bubble {{ msg.role }}">
         <div class="depali-bubble-meta">
-          <b>{{ 'You' if msg.role == 'user' else 'Depali AI Assistant' }}</b>
+          <b>{{ 'You' if msg.role == 'user' else (msg.source.split('·')[0].strip() if msg.source else mentor.title) }}</b>
           <span>{{ msg.source }} · {{ msg.created_at.strftime('%H:%M') }}</span>
         </div>
         <div class="depali-bubble-text">{{ msg.content }}</div>
@@ -74,8 +89,8 @@
     </div>
 
     <form class="depali-input-bar" id="depaliPageForm">
-      <input type="text" id="depaliPageInput" placeholder="Ask Depali anything about your syllabus, doubts, or exam prep..." maxlength="2000" required autocomplete="off">
-      <button class="btn-primary" type="submit" id="depaliPageSend">Ask Depali →</button>
+      <input type="text" id="depaliPageInput" placeholder="Ask {{ mentor.name }} anything about your syllabus, doubts, or exam prep..." maxlength="2000" required autocomplete="off">
+      <button class="btn-primary" type="submit" id="depaliPageSend">Ask {{ mentor.name }} →</button>
     </form>
   </section>
 
@@ -83,7 +98,7 @@
     <div class="panel">
       <div class="panel-heading">
         <div>
-          <h2>Depali's Live Context</h2>
+          <h2><span id="mentorContextName">{{ mentor.name }}</span>'s Live Context</h2>
           <p>Automatically synced with your StudySphere data</p>
         </div>
       </div>
@@ -98,7 +113,7 @@
       <div class="panel-heading">
         <div>
           <h2>Priority Focus</h2>
-          <p>Click to ask Depali directly</p>
+          <p>Click to ask your AI mentor directly</p>
         </div>
       </div>
       {% if context.weak_topics %}
@@ -110,7 +125,7 @@
         {% endfor %}
       </div>
       {% else %}
-      <p class="small-note">Take an AI Quiz or add marks so Depali can highlight your priority topics here.</p>
+      <p class="small-note">Take an AI Quiz or add marks so your mentor can highlight your priority topics here.</p>
       {% endif %}
     </div>
   </aside>
@@ -126,6 +141,7 @@
   const csrf = document.querySelector('meta[name="csrf-token"]')?.content || "";
   if (!form || !input || !box) return;
 
+  let activeMentor = {{ mentor|tojson }};
   box.scrollTop = box.scrollHeight;
 
   function formatChatText(raw) {
@@ -138,12 +154,64 @@
       .replace(/`([^`]+)`/g, "<code>$1</code>");
   }
 
+  function applyMentorUI(m) {
+    activeMentor = m;
+    document.querySelectorAll(".mentor-card").forEach((c) => {
+      c.classList.toggle("active", c.dataset.mentorSelect === m.key);
+    });
+    const pill = document.getElementById("activeMentorPill");
+    if (pill) pill.textContent = `Active: ${m.name}`;
+    const hName = document.getElementById("mentorHeaderName");
+    if (hName) hName.textContent = m.name;
+    const hRole = document.getElementById("mentorHeaderRole");
+    if (hRole) hRole.textContent = `${m.role} · English, Hindi & Hinglish`;
+    const hImg = document.getElementById("mentorHeaderImg");
+    const hFb = document.getElementById("mentorHeaderFallback");
+    if (hImg) {
+      hImg.style.display = "block";
+      hImg.src = m.avatar;
+      hImg.alt = m.name;
+    }
+    if (hFb) {
+      hFb.style.display = "none";
+      hFb.textContent = m.name.slice(0, 1);
+      hFb.style.background = m.accent;
+    }
+    const ctxName = document.getElementById("mentorContextName");
+    if (ctxName) ctxName.textContent = m.name;
+    const sideTag = document.getElementById("sideMentorTag");
+    if (sideTag) sideTag.textContent = m.name;
+    input.placeholder = `Ask ${m.name} anything about your syllabus, doubts, or exam prep...`;
+    sendBtn.textContent = `Ask ${m.name} →`;
+  }
+
+  document.querySelectorAll(".mentor-card").forEach((card) => {
+    card.addEventListener("click", async () => {
+      const key = card.dataset.mentorSelect;
+      if (!key || key === activeMentor.key) return;
+      try {
+        const res = await fetch("/assistant/select", {
+          method: "POST",
+          headers: {"Content-Type": "application/json", "X-CSRF-Token": csrf},
+          body: JSON.stringify({assistant_key: key}),
+        });
+        const data = await res.json();
+        if (res.ok && data.assistant) {
+          applyMentorUI(data.assistant);
+          appendBubble("assistant", `Hi! Main **${data.assistant.name}** hoon (${data.assistant.role}). Ab se main aapki study mentor hoon — aaj kis topic se start karein?`, `${data.assistant.name} AI`, "");
+        }
+      } catch {
+        // Ignore transient error
+      }
+    });
+  });
+
   function appendBubble(role, text, source, time) {
     const div = document.createElement("div");
     div.className = "depali-bubble " + role;
     const meta = document.createElement("div");
     meta.className = "depali-bubble-meta";
-    meta.innerHTML = `<b>${role === "user" ? "You" : "Depali AI Assistant"}</b><span>${source || ""} ${time ? "· " + time : ""}</span>`;
+    meta.innerHTML = `<b>${role === "user" ? "You" : activeMentor.title}</b><span>${source || ""} ${time ? "· " + time : ""}</span>`;
     const body = document.createElement("div");
     body.className = "depali-bubble-text";
     if (role === "assistant") {
@@ -175,23 +243,23 @@
     appendBubble("user", clean, "Student", "");
     input.value = "";
     sendBtn.disabled = true;
-    const typing = appendBubble("assistant", "Depali is thinking...", "Depali AI", "");
+    const typing = appendBubble("assistant", `${activeMentor.name} is thinking...`, `${activeMentor.name} AI`, "");
     try {
       const res = await fetch("/assistant/chat", {
         method: "POST",
         headers: {"Content-Type": "application/json", "X-CSRF-Token": csrf},
-        body: JSON.stringify({message: clean}),
+        body: JSON.stringify({message: clean, assistant_key: activeMentor.key}),
       });
       const data = await res.json();
       typing.remove();
       if (!res.ok) {
-        appendBubble("assistant", data.error || "Sorry, something went wrong.", "Depali AI", "");
+        appendBubble("assistant", data.error || "Sorry, something went wrong.", `${activeMentor.name} AI`, "");
       } else {
         appendBubble("assistant", data.reply, data.source, data.created_at);
       }
     } catch {
       typing.remove();
-      appendBubble("assistant", "Network error. Please try again.", "Depali AI", "");
+      appendBubble("assistant", "Network error. Please try again.", `${activeMentor.name} AI`, "");
     } finally {
       sendBtn.disabled = false;
       input.focus();
@@ -216,7 +284,7 @@
       const res = await fetch("/assistant/save-note", {
         method: "POST",
         headers: {"Content-Type": "application/json", "X-CSRF-Token": csrf},
-        body: JSON.stringify({title: "Depali AI Note", content: btn.dataset.content || ""}),
+        body: JSON.stringify({title: `${activeMentor.name} AI Note`, content: btn.dataset.content || ""}),
       });
       btn.textContent = res.ok ? "✓ Saved to Notes" : "Failed";
     } catch {

@@ -27,6 +27,7 @@ class User(UserMixin, db.Model):
     email_login_alerts = db.Column(db.Boolean, default=True, nullable=False)
     notifications_enabled = db.Column(db.Boolean, default=True, nullable=False)
     privacy_hide_email = db.Column(db.Boolean, default=False, nullable=False)
+    preferred_assistant = db.Column(db.String(30), default="depali", nullable=False)
     created_at = db.Column(db.DateTime(timezone=True), default=utcnow, nullable=False)
 
     subjects = db.relationship("Subject", back_populates="user", cascade="all, delete-orphan")
@@ -257,7 +258,7 @@ class PaymentTransaction(db.Model):
     id = db.Column(db.Integer, primary_key=True)
     user_id = db.Column(db.Integer, db.ForeignKey("user.id", ondelete="CASCADE"), nullable=False, index=True)
     subscription_id = db.Column(db.Integer, db.ForeignKey("user_subscription.id", ondelete="SET NULL"), nullable=True)
-    gateway = db.Column(db.String(30), nullable=False, default="razorpay")
+    gateway = db.Column(db.String(30), nullable=False, default="upi")
     gateway_order_id = db.Column(db.String(120), unique=True, nullable=False, index=True)
     gateway_payment_id = db.Column(db.String(120), unique=True, nullable=True, index=True)
     amount = db.Column(db.Integer, nullable=False, default=0)

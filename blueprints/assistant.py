@@ -1,10 +1,10 @@
-from flask import Blueprint, jsonify, redirect, render_template, request, url_for
+from flask import Blueprint, flash, jsonify, redirect, render_template, request, url_for
 from flask_login import current_user, login_required
 
 from common import commit_changes
 from extensions import db
 from models import AssistantMessage, Mark, StickyNote, Subject, Topic, TopicMastery
-from services.ai_engine import ask_depali_assistant
+from services.ai_engine import AI_ASSISTANTS, ask_depali_assistant, get_assistant_profile
 
 bp = Blueprint("assistant", __name__, url_prefix="/assistant")
 
@@ -58,12 +58,41 @@ def index():
         .all()
     )
     context = _build_student_context(current_user)
-    return render_template("assistant.html", messages=messages, context=context)
+    mentor = get_assistant_profile(getattr(current_user, "preferred_assistant", "depali"))
+    return render_template(
+        "assistant.html",
+        messages=messages,
+        context=context,
+        mentor=mentor,
+        assistants=AI_ASSISTANTS,
+    )
+
+
+@bp.post("/select")
+@login_required
+def select_assistant():
+    payload = request.get_json(silent=True) or {}
+    key = (payload.get("assistant_key") or request.form.get("assistant_key") or "").strip().lower()
+    valid_keys = {a["key"] for a in AI_ASSISTANTS}
+    if key not in valid_keys:
+        if request.is_json:
+            return jsonify({"error": "Invalid AI assistant selection."}), 400
+        flash("Invalid AI assistant selection.", "error")
+        return redirect(url_for("assistant.index"))
+
+    current_user.preferred_assistant = key
+    commit_changes()
+    mentor = get_assistant_profile(key)
+    if request.is_json:
+        return jsonify({"success": True, "assistant": mentor})
+    flash(f"{mentor['name']} is now your active AI Assistant!", "success")
+    return redirect(url_for("assistant.index"))
 
 
 @bp.get("/history")
 @login_required
 def history():
+    mentor = get_assistant_profile(getattr(current_user, "preferred_assistant", "depali"))
     rows = (
         AssistantMessage.query.filter_by(user_id=current_user.id)
         .order_by(AssistantMessage.id.desc())
@@ -72,6 +101,7 @@ def history():
     )
     rows.reverse()
     return jsonify({
+        "assistant": mentor,
         "messages": [
             {
                 "id": m.id,
@@ -81,7 +111,7 @@ def history():
                 "created_at": m.created_at.strftime("%H:%M"),
             }
             for m in rows
-        ]
+        ],
     })
 
 
@@ -90,8 +120,10 @@ def history():
 def chat():
     payload = request.get_json(silent=True) or {}
     message_text = (payload.get("message") or request.form.get("message") or "").strip()
+    mentor_key = (payload.get("assistant_key") or getattr(current_user, "preferred_assistant", "depali")).strip().lower()
+    mentor = get_assistant_profile(mentor_key)
     if not message_text:
-        return jsonify({"error": "Please enter a message for Depali."}), 400
+        return jsonify({"error": f"Please enter a message for {mentor['name']}."}), 400
     if len(message_text) > 2000:
         return jsonify({"error": "Message is too long (max 2000 characters)."}), 400
 
@@ -113,7 +145,12 @@ def chat():
     db.session.add(user_msg)
 
     student_context = _build_student_context(current_user)
-    reply_text, source = ask_depali_assistant(message_text, student_context, history=history_payload)
+    reply_text, source = ask_depali_assistant(
+        message_text,
+        student_context,
+        history=history_payload,
+        assistant_key=mentor["key"],
+    )
 
     assistant_msg = AssistantMessage(
         user_id=current_user.id,
@@ -127,6 +164,7 @@ def chat():
     return jsonify({
         "reply": reply_text,
         "source": source,
+        "assistant": mentor,
         "message_id": assistant_msg.id,
         "created_at": assistant_msg.created_at.strftime("%H:%M"),
     })
@@ -135,15 +173,16 @@ def chat():
 @bp.post("/save-note")
 @login_required
 def save_note():
+    mentor = get_assistant_profile(getattr(current_user, "preferred_assistant", "depali"))
     payload = request.get_json(silent=True) or {}
     content = (payload.get("content") or request.form.get("content") or "").strip()
-    title = (payload.get("title") or request.form.get("title") or "Depali AI Note").strip()[:120]
+    title = (payload.get("title") or request.form.get("title") or f"{mentor['name']} AI Note").strip()[:120]
     if not content:
         return jsonify({"error": "Nothing to save."}), 400
 
     note = StickyNote(
         user_id=current_user.id,
-        title=title or "Depali AI Note",
+        title=title or f"{mentor['name']} AI Note",
         content=content[:3000],
         color="#e0e7ff",
     )
@@ -166,9 +205,10 @@ def clear():
 @login_required
 def command_search():
     q = (request.args.get("q") or "").strip().lower()
+    mentor = get_assistant_profile(getattr(current_user, "preferred_assistant", "depali"))
     pages = [
         {"type": "Page", "title": "Dashboard", "subtitle": "Overview & KPIs", "url": url_for("dashboard.index")},
-        {"type": "Page", "title": "Depali AI Assistant", "subtitle": "Ask Depali doubts, notes & study strategy", "url": url_for("assistant.index")},
+        {"type": "Page", "title": f"Your AI Assistant ({mentor['name']})", "subtitle": "Switch between Rushda, Priyanka, Deepika & Depali", "url": url_for("assistant.index")},
         {"type": "Page", "title": "AI Tests & Quizzes", "subtitle": "Generate topic-wise Gemini quizzes", "url": url_for("ai_test.index")},
         {"type": "Page", "title": "Smart Syllabus Tracker", "subtitle": "Import syllabus & track completion", "url": url_for("syllabus.index")},
         {"type": "Page", "title": "AI Study Planner", "subtitle": "Daily, Weekly & Monthly schedule", "url": url_for("planner.index")},

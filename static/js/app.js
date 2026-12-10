@@ -302,13 +302,16 @@ function initFocusTimer(config) {
     }
   });
 
-  // Floating Depali AI Assistant Widget
+  // Floating Multi-Mentor AI Assistant Widget
+  const widgetRoot = document.getElementById("depaliWidget");
   const fab = document.getElementById("depaliFab");
   const drawer = document.getElementById("depaliDrawer");
   const closeDepali = document.getElementById("depaliClose");
   const drawerBody = document.getElementById("depaliDrawerMessages");
   const drawerForm = document.getElementById("depaliDrawerForm");
   const drawerInput = document.getElementById("depaliDrawerInput");
+  let activeKey = widgetRoot?.dataset.activeKey || "depali";
+  let activeName = widgetRoot?.dataset.activeName || "Depali";
   let loadedHistory = false;
 
   function formatChatText(raw) {
@@ -335,20 +338,67 @@ function initFocusTimer(config) {
     return div;
   }
 
+  function applyWidgetMentor(m) {
+    activeKey = m.key;
+    activeName = m.name;
+    document.querySelectorAll("[data-widget-mentor]").forEach((btn) => {
+      btn.classList.toggle("active", btn.dataset.widgetMentor === m.key);
+    });
+    const fabImg = document.getElementById("depaliFabImg");
+    const fabFb = document.getElementById("depaliFabFallback");
+    const fabLabel = document.getElementById("depaliFabLabel");
+    const dImg = document.getElementById("depaliDrawerImg");
+    const dFb = document.getElementById("depaliDrawerFallback");
+    const dTitle = document.getElementById("depaliDrawerTitle");
+    const dRole = document.getElementById("depaliDrawerRole");
+    const sideTag = document.getElementById("sideMentorTag");
+    if (fabImg) { fabImg.style.display = "block"; fabImg.src = m.avatar; fabImg.alt = m.name; }
+    if (fabFb) { fabFb.style.display = "none"; fabFb.textContent = m.name.slice(0, 1); fabFb.style.background = m.accent; }
+    if (fabLabel) fabLabel.textContent = `Ask ${m.name}`;
+    if (dImg) { dImg.style.display = "block"; dImg.src = m.avatar; dImg.alt = m.name; }
+    if (dFb) { dFb.style.display = "none"; dFb.textContent = m.name.slice(0, 1); dFb.style.background = m.accent; }
+    if (dTitle) dTitle.textContent = m.title;
+    if (dRole) dRole.textContent = m.role;
+    if (sideTag) sideTag.textContent = m.name;
+    if (drawerInput) drawerInput.placeholder = `Ask ${m.name} a doubt...`;
+  }
+
+  document.querySelectorAll("[data-widget-mentor]").forEach((btn) => {
+    btn.addEventListener("click", async () => {
+      const key = btn.dataset.widgetMentor;
+      if (!key || key === activeKey) return;
+      try {
+        const res = await fetch("/assistant/select", {
+          method: "POST",
+          headers: {"Content-Type": "application/json", "X-CSRF-Token": csrf},
+          body: JSON.stringify({assistant_key: key}),
+        });
+        const data = await res.json();
+        if (res.ok && data.assistant) {
+          applyWidgetMentor(data.assistant);
+          renderWidgetBubble("assistant", `Hi! Main **${data.assistant.name}** hoon (${data.assistant.role}). Ab poochhein apna sawal!`);
+        }
+      } catch {
+        // Ignore transient network error
+      }
+    });
+  });
+
   async function ensureHistory() {
     if (loadedHistory || !drawerBody) return;
     loadedHistory = true;
     try {
       const res = await fetch("/assistant/history");
       const data = await res.json();
+      if (data.assistant) applyWidgetMentor(data.assistant);
       const msgs = data.messages || [];
       if (!msgs.length) {
-        renderWidgetBubble("assistant", "Hi! Main Depali hoon, aapki Gemini AI study assistant. Aaj kis topic me help chahiye?");
+        renderWidgetBubble("assistant", `Hi! Main **${activeName}** hoon, aapki Gemini AI study assistant. Aaj kis topic me help chahiye?`);
       } else {
         msgs.forEach((m) => renderWidgetBubble(m.role, m.content));
       }
     } catch {
-      renderWidgetBubble("assistant", "Hi! Main Depali hoon. Apna sawal poochein!");
+      renderWidgetBubble("assistant", `Hi! Main **${activeName}** hoon. Apna sawal poochein!`);
     }
   }
 
@@ -368,12 +418,12 @@ function initFocusTimer(config) {
     if (!text) return;
     renderWidgetBubble("user", text);
     drawerInput.value = "";
-    const typing = renderWidgetBubble("assistant", "Depali is thinking...");
+    const typing = renderWidgetBubble("assistant", `${activeName} is thinking...`);
     try {
       const res = await fetch("/assistant/chat", {
         method: "POST",
         headers: {"Content-Type": "application/json", "X-CSRF-Token": csrf},
-        body: JSON.stringify({message: text}),
+        body: JSON.stringify({message: text, assistant_key: activeKey}),
       });
       const data = await res.json();
       typing?.remove();

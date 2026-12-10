@@ -1,10 +1,7 @@
-import base64
 from datetime import datetime, timedelta, timezone
-import hashlib
-import hmac
 import json
-import urllib.error
-import urllib.request
+import re
+from urllib.parse import urlencode
 
 from extensions import db
 from models import PaymentTransaction, SubscriptionPlan, UserSubscription
@@ -107,8 +104,41 @@ def ensure_default_plans():
         db.session.commit()
 
 
-def is_razorpay_configured(config):
-    return bool(config.get("RAZORPAY_KEY_ID") and config.get("RAZORPAY_KEY_SECRET"))
+def is_admin_user(config, user):
+    if not user or not getattr(user, "is_authenticated", False):
+        return False
+    admin_email = (config.get("ADMIN_EMAIL") or "").strip().lower()
+    if admin_email:
+        return (user.email or "").strip().lower() == admin_email
+    return user.id == 1
+
+
+def build_upi_intent(config, plan, note_suffix=""):
+    upi_id = (config.get("UPI_ID") or "studysphere@upi").strip()
+    payee_name = (config.get("UPI_PAYEE_NAME") or "StudySphere").strip()
+    note = f"StudySphere {plan.name}"
+    if note_suffix:
+        note = f"{note} ({note_suffix})"
+    params = urlencode({
+        "pa": upi_id,
+        "pn": payee_name,
+        "am": f"{int(plan.price):.2f}",
+        "cu": "INR",
+        "tn": note[:60],
+    })
+    return f"upi://pay?{params}"
+
+
+def normalize_utr(raw_utr):
+    return re.sub(r"[\s\-]+", "", str(raw_utr or "")).upper()
+
+
+def is_valid_utr(utr):
+    cleaned = normalize_utr(utr)
+    if not re.fullmatch(r"[A-Z0-9]{12,22}", cleaned):
+        return False
+    digit_count = sum(ch.isdigit() for ch in cleaned)
+    return digit_count >= 10
 
 
 def get_user_subscription_state(user_id):
@@ -148,7 +178,11 @@ def get_user_subscription_state(user_id):
         .order_by(UserSubscription.id.desc())
         .first()
     )
-    display_status = latest_sub.status if latest_sub and latest_sub.status in ("EXPIRED", "CANCELLED", "PAYMENT_FAILED", "REFUNDED", "PENDING") else "FREE"
+    display_status = (
+        latest_sub.status
+        if latest_sub and latest_sub.status in ("EXPIRED", "CANCELLED", "PAYMENT_FAILED", "REFUNDED", "PENDING")
+        else "FREE"
+    )
     return {
         "status": display_status,
         "plan_code": "free",
@@ -166,201 +200,86 @@ def get_user_subscription_state(user_id):
     }
 
 
-def verify_razorpay_signature(order_id, payment_id, signature, secret):
-    if not (order_id and payment_id and signature and secret):
-        return False
-    expected = hmac.new(
-        secret.encode("utf-8"),
-        f"{order_id}|{payment_id}".encode("utf-8"),
-        hashlib.sha256,
-    ).hexdigest()
-    return hmac.compare_digest(expected, str(signature).strip())
+def submit_upi_utr_payment(user, plan, raw_utr, payer_upi=""):
+    """Record a UPI payment with UTR number for verification."""
+    if not plan or plan.code not in ("monthly", "yearly") or plan.price <= 0:
+        return False, "Select a valid paid plan (Monthly or Yearly).", None
 
+    clean_utr = normalize_utr(raw_utr)
+    if not is_valid_utr(clean_utr):
+        return False, "Please enter a valid 12-digit UPI UTR / Reference number.", None
 
-def verify_webhook_signature(raw_body, signature_header, webhook_secret):
-    if not (raw_body and signature_header and webhook_secret):
-        return False
-    expected = hmac.new(
-        webhook_secret.encode("utf-8"),
-        raw_body,
-        hashlib.sha256,
-    ).hexdigest()
-    return hmac.compare_digest(expected, str(signature_header).strip())
+    duplicate = PaymentTransaction.query.filter_by(gateway_payment_id=clean_utr).first()
+    if duplicate:
+        return False, "This UTR number has already been submitted.", None
 
-
-def create_razorpay_order(config, user, plan):
-    """Create a server-side Razorpay order using authoritative plan pricing."""
-    if plan.code not in ("monthly", "yearly") or plan.price <= 0:
-        raise ValueError("Only paid plans require checkout.")
-    if not is_razorpay_configured(config):
-        raise RuntimeError(
-            "Razorpay keys are not configured. Set RAZORPAY_KEY_ID and RAZORPAY_KEY_SECRET in environment variables."
-        )
-
-    key_id = config["RAZORPAY_KEY_ID"]
-    key_secret = config["RAZORPAY_KEY_SECRET"]
-    amount_paise = int(plan.price) * 100
-    receipt = f"ss_{user.id}_{plan.code}_{int(utcnow().timestamp())}"[:40]
-    payload = json.dumps({
-        "amount": amount_paise,
-        "currency": "INR",
-        "receipt": receipt,
-        "notes": {
-            "user_id": str(user.id),
-            "plan_code": plan.code,
-            "email": user.email,
-        },
-    }).encode("utf-8")
-
-    auth_token = base64.b64encode(f"{key_id}:{key_secret}".encode("utf-8")).decode("ascii")
-    req = urllib.request.Request(
-        "https://api.razorpay.com/v1/orders",
-        data=payload,
-        headers={
-            "Authorization": f"Basic {auth_token}",
-            "Content-Type": "application/json",
-        },
-    )
-    try:
-        with urllib.request.urlopen(req, timeout=15) as resp:
-            order_data = json.loads(resp.read().decode("utf-8"))
-    except urllib.error.HTTPError as exc:
-        body = exc.read().decode("utf-8", errors="ignore")
-        raise RuntimeError(f"Razorpay order creation failed ({exc.code}): {body[:160]}") from exc
-    except urllib.error.URLError as exc:
-        raise RuntimeError("Could not reach Razorpay API. Please try again.") from exc
-
-    gateway_order_id = order_data.get("id")
-    if not gateway_order_id:
-        raise RuntimeError("Invalid response from Razorpay order API.")
+    now = utcnow()
+    order_ref = f"SS-UPI-{user.id}-{int(now.timestamp())}"
 
     sub = UserSubscription(
         user_id=user.id,
         plan_id=plan.id,
         status="PENDING",
+        payment_id=clean_utr,
     )
     db.session.add(sub)
     db.session.flush()
 
+    note = f"Payer UPI: {payer_upi.strip()[:80]}" if (payer_upi or "").strip() else "Awaiting UTR verification"
     tx = PaymentTransaction(
         user_id=user.id,
         subscription_id=sub.id,
-        gateway="razorpay",
-        gateway_order_id=gateway_order_id,
+        gateway="upi",
+        gateway_order_id=order_ref,
+        gateway_payment_id=clean_utr,
         amount=plan.price,
         currency="INR",
         status="PENDING",
+        failure_reason=note,
     )
     db.session.add(tx)
     db.session.commit()
-    return {
-        "order_id": gateway_order_id,
-        "amount": amount_paise,
-        "amount_inr": plan.price,
-        "currency": "INR",
-        "key_id": key_id,
-        "plan_name": plan.name,
-        "plan_code": plan.code,
-        "billing_interval": plan.billing_interval,
-    }
+    return True, f"UTR {clean_utr} submitted for {plan.name} (₹{plan.price}). Verification pending.", tx
 
 
-def activate_verified_payment(order_id, payment_id, signature, secret, user_id=None, skip_signature=False):
-    """Idempotently verify signature and activate subscription inside a single DB transaction."""
-    tx = PaymentTransaction.query.filter_by(gateway_order_id=order_id).first()
+def verify_upi_transaction(tx_id, approve=True, reason=""):
+    """Admin verification: approve and activate plan, or reject invalid UTR."""
+    tx = db.session.get(PaymentTransaction, tx_id)
     if not tx:
-        return False, "Order not found.", None
-    if user_id is not None and tx.user_id != user_id:
-        return False, "Order does not belong to this account.", None
+        return False, "Transaction not found.", None
 
-    # Idempotency guard: already verified & paid
+    if approve:
+        if tx.status == "PAID":
+            return True, "Transaction already verified.", tx.subscription
+        sub = tx.subscription
+        plan = sub.plan if sub else SubscriptionPlan.query.filter_by(price=tx.amount).first()
+        if not sub or not plan:
+            return False, "Associated subscription plan not found.", None
+
+        now = utcnow()
+        UserSubscription.query.filter(
+            UserSubscription.user_id == tx.user_id,
+            UserSubscription.status == "ACTIVE",
+            UserSubscription.id != sub.id,
+        ).update({"status": "CANCELLED"})
+
+        sub.status = "ACTIVE"
+        sub.starts_at = now
+        sub.expires_at = now + timedelta(days=plan.duration_days or 30)
+        sub.payment_id = tx.gateway_payment_id
+
+        tx.status = "PAID"
+        tx.verified_at = now
+        tx.failure_reason = ""
+        db.session.commit()
+        return True, f"UTR {tx.gateway_payment_id} verified! {plan.name} activated until {sub.expires_at.strftime('%d %b %Y')}.", sub
+
     if tx.status == "PAID":
-        return True, "Payment already verified.", tx.subscription
+        return False, "Cannot reject an already verified payment.", tx.subscription
 
-    if not skip_signature:
-        if not verify_razorpay_signature(order_id, payment_id, signature, secret):
-            tx.status = "FAILED"
-            tx.failure_reason = "Invalid payment signature"
-            if tx.subscription and tx.subscription.status == "PENDING":
-                tx.subscription.status = "PAYMENT_FAILED"
-            db.session.commit()
-            return False, "Payment signature verification failed.", None
-
-    # Prevent reusing the same payment_id across orders
-    existing_pay = PaymentTransaction.query.filter_by(gateway_payment_id=payment_id).first()
-    if existing_pay and existing_pay.id != tx.id:
-        return False, "Duplicate payment reference.", None
-
-    now = utcnow()
-    sub = tx.subscription
-    plan = sub.plan if sub else SubscriptionPlan.query.filter_by(price=tx.amount).first()
-    if not sub or not plan:
-        return False, "Associated subscription plan not found.", None
-
-    # Expire/replace any older active subscription cleanly
-    UserSubscription.query.filter(
-        UserSubscription.user_id == tx.user_id,
-        UserSubscription.status == "ACTIVE",
-        UserSubscription.id != sub.id,
-    ).update({"status": "CANCELLED"})
-
-    sub.status = "ACTIVE"
-    sub.starts_at = now
-    sub.expires_at = now + timedelta(days=plan.duration_days or 30)
-    sub.payment_id = payment_id
-
-    tx.gateway_payment_id = payment_id
-    tx.status = "PAID"
-    tx.verified_at = now
-    tx.failure_reason = ""
+    tx.status = "FAILED"
+    tx.failure_reason = (reason or "UTR could not be verified").strip()[:255]
+    if tx.subscription and tx.subscription.status == "PENDING":
+        tx.subscription.status = "PAYMENT_FAILED"
     db.session.commit()
-    return True, f"{plan.name} activated until {sub.expires_at.strftime('%d %b %Y')}.", sub
-
-
-def process_webhook_event(raw_body, signature_header, webhook_secret):
-    if not verify_webhook_signature(raw_body, signature_header, webhook_secret):
-        return False, "Invalid webhook signature."
-
-    try:
-        event = json.loads(raw_body.decode("utf-8"))
-    except (ValueError, UnicodeDecodeError):
-        return False, "Invalid JSON payload."
-
-    event_name = event.get("event", "")
-    payment_entity = (event.get("payload") or {}).get("payment", {}).get("entity") or {}
-    order_id = payment_entity.get("order_id")
-    payment_id = payment_entity.get("id")
-
-    if event_name == "payment.captured" and order_id and payment_id:
-        ok, msg, _ = activate_verified_payment(
-            order_id=order_id,
-            payment_id=payment_id,
-            signature="",
-            secret="",
-            skip_signature=True,
-        )
-        return ok, msg
-
-    if event_name == "payment.failed" and order_id:
-        tx = PaymentTransaction.query.filter_by(gateway_order_id=order_id).first()
-        if tx and tx.status != "PAID":
-            tx.status = "FAILED"
-            tx.failure_reason = str(payment_entity.get("error_description") or "Payment failed")[:255]
-            if tx.subscription and tx.subscription.status == "PENDING":
-                tx.subscription.status = "PAYMENT_FAILED"
-            db.session.commit()
-        return True, "Failure recorded."
-
-    if event_name == "refund.processed":
-        refund_entity = (event.get("payload") or {}).get("refund", {}).get("entity") or {}
-        ref_payment_id = refund_entity.get("payment_id") or payment_id
-        if ref_payment_id:
-            tx = PaymentTransaction.query.filter_by(gateway_payment_id=ref_payment_id).first()
-            if tx:
-                tx.status = "REFUNDED"
-                if tx.subscription:
-                    tx.subscription.status = "REFUNDED"
-                db.session.commit()
-        return True, "Refund synchronized."
-
-    return True, "Event acknowledged."
+    return True, f"UTR {tx.gateway_payment_id} marked as rejected.", tx.subscription

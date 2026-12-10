@@ -426,13 +426,34 @@ class StudySphereFlowTests(unittest.TestCase):
         self.assertEqual(clear_resp.status_code, 302)
         self.assertEqual(len(self.client.get("/assistant/history").get_json()["messages"]), 0)
 
-    def test_subscription_razorpay_verification_webhook_entitlements_and_settings(self):
-        import hashlib
-        import hmac
+        # Switching active AI assistant to Rushda, Priyanka, Deepika works
+        for key, expected_name in (("rushda", "Rushda"), ("priyanka", "Priyanka"), ("deepika", "Deepika"), ("depali", "Depali")):
+            sel = self.client.post(
+                "/assistant/select",
+                json={"assistant_key": key},
+                headers={"X-CSRF-Token": token},
+            )
+            self.assertEqual(sel.status_code, 200)
+            self.assertEqual(sel.get_json()["assistant"]["name"], expected_name)
 
-        self.app.config["RAZORPAY_KEY_ID"] = "rzp_test_demo"
-        self.app.config["RAZORPAY_KEY_SECRET"] = "rzp_test_secret_123"
-        self.app.config["RAZORPAY_WEBHOOK_SECRET"] = "whsec_test_456"
+        sel_rushda = self.client.post(
+            "/assistant/select",
+            json={"assistant_key": "rushda"},
+            headers={"X-CSRF-Token": token},
+        )
+        self.assertEqual(sel_rushda.status_code, 200)
+        rushda_chat = self.client.post(
+            "/assistant/chat",
+            json={"message": "Hi, who are you?"},
+            headers={"X-CSRF-Token": token},
+        ).get_json()
+        self.assertIn("Rushda", rushda_chat["reply"])
+        self.assertIn("Rushda", rushda_chat["source"])
+
+    def test_subscription_upi_utr_verification_entitlements_and_settings(self):
+        self.app.config["UPI_ID"] = "studysphere@okaxis"
+        self.app.config["UPI_PAYEE_NAME"] = "StudySphere"
+        self.app.config["ADMIN_EMAIL"] = "alex@example.test"
 
         with self.app.app_context():
             free_p = SubscriptionPlan.query.filter_by(code="free").first()
@@ -444,7 +465,10 @@ class StudySphereFlowTests(unittest.TestCase):
             self.assertEqual(yearly_p.price, 600)
             self.assertEqual(yearly_p.duration_days, 365)
 
-        self.assertEqual(self.client.get("/subscription/").status_code, 200)
+        sub_page = self.client.get("/subscription/")
+        self.assertEqual(sub_page.status_code, 200)
+        self.assertIn(b"studysphere@okaxis", sub_page.data)
+        self.assertNotIn(b"razorpay", sub_page.data.lower())
         self.assertEqual(self.client.get("/settings").status_code, 200)
         self.assertEqual(self.client.get("/support").status_code, 200)
         self.assertEqual(self.client.get("/notifications").status_code, 200)
@@ -462,52 +486,48 @@ class StudySphereFlowTests(unittest.TestCase):
         with self.app.app_context():
             self.assertEqual(Subject.query.count(), 3)
 
-        # Create pending Razorpay order & verify invalid signature is rejected
+        # Invalid UTR is rejected
+        token = self._csrf(self.client, "/subscription/")
+        bad_utr = self.client.post(
+            "/subscription/submit-utr",
+            json={"plan_code": "yearly", "utr_number": "12345"},
+            headers={"X-CSRF-Token": token},
+        )
+        self.assertEqual(bad_utr.status_code, 400)
+
+        # Valid 12-digit UTR creates PENDING transaction
+        ok_utr = self.client.post(
+            "/subscription/submit-utr",
+            json={"plan_code": "yearly", "utr_number": "434512345678", "payer_upi": "alex@okhdfcbank"},
+            headers={"X-CSRF-Token": token},
+        )
+        self.assertEqual(ok_utr.status_code, 200)
+        self.assertTrue(ok_utr.get_json()["success"])
+
+        # Duplicate UTR is rejected
+        dup_utr = self.client.post(
+            "/subscription/submit-utr",
+            json={"plan_code": "yearly", "utr_number": "434512345678"},
+            headers={"X-CSRF-Token": token},
+        )
+        self.assertEqual(dup_utr.status_code, 400)
+
         with self.app.app_context():
-            user = User.query.filter_by(email="alex@example.test").first()
-            yearly_p = SubscriptionPlan.query.filter_by(code="yearly").first()
-            sub = UserSubscription(user_id=user.id, plan_id=yearly_p.id, status="PENDING")
-            db.session.add(sub)
-            db.session.flush()
-            tx = PaymentTransaction(
-                user_id=user.id, subscription_id=sub.id, gateway="razorpay",
-                gateway_order_id="order_test_001", amount=600, currency="INR", status="PENDING",
-            )
-            db.session.add(tx)
-            db.session.commit()
+            tx = PaymentTransaction.query.filter_by(gateway_payment_id="434512345678").first()
+            self.assertIsNotNone(tx)
+            self.assertEqual(tx.gateway, "upi")
+            self.assertEqual(tx.status, "PENDING")
             tx_id = tx.id
 
-        token = self._csrf(self.client, "/subscription/")
-        bad_verify = self.client.post(
-            "/subscription/verify-payment",
-            json={"razorpay_order_id": "order_test_001", "razorpay_payment_id": "pay_001", "razorpay_signature": "invalid"},
-            headers={"X-CSRF-Token": token},
-        )
-        self.assertEqual(bad_verify.status_code, 400)
-
-        # Reset to pending & verify valid HMAC-SHA256 signature activates Yearly Pro
+        # Admin verifies UTR -> activates Yearly Pro
+        verify_resp = self._post(f"/subscription/admin/verify/{tx_id}", {"action": "approve"})
+        self.assertEqual(verify_resp.status_code, 302)
         with self.app.app_context():
             tx = db.session.get(PaymentTransaction, tx_id)
-            tx.status = "PENDING"
-            tx.subscription.status = "PENDING"
-            db.session.commit()
+            self.assertEqual(tx.status, "PAID")
+            self.assertEqual(tx.subscription.status, "ACTIVE")
 
-        valid_sig = hmac.new(b"rzp_test_secret_123", b"order_test_001|pay_valid_001", hashlib.sha256).hexdigest()
-        ok_verify = self.client.post(
-            "/subscription/verify-payment",
-            json={"razorpay_order_id": "order_test_001", "razorpay_payment_id": "pay_valid_001", "razorpay_signature": valid_sig},
-            headers={"X-CSRF-Token": token},
-        )
-        self.assertEqual(ok_verify.status_code, 200)
-        self.assertTrue(ok_verify.get_json()["success"])
-
-        # Idempotent duplicate webhook does not fail or double-activate
-        wh_body = json.dumps({"event": "payment.captured", "payload": {"payment": {"entity": {"order_id": "order_test_001", "id": "pay_valid_001"}}}}).encode()
-        wh_sig = hmac.new(b"whsec_test_456", wh_body, hashlib.sha256).hexdigest()
-        wh_resp = self.client.post("/subscription/webhook", data=wh_body, headers={"X-Razorpay-Signature": wh_sig})
-        self.assertEqual(wh_resp.status_code, 200)
-
-        # Invoice PDF works for verified PAID transaction
+        # Invoice PDF works for verified PAID UPI transaction
         inv_pdf = self.client.get(f"/subscription/invoice/{tx_id}.pdf")
         self.assertEqual(inv_pdf.status_code, 200)
         self.assertTrue(inv_pdf.data.startswith(b"%PDF"))
@@ -521,7 +541,7 @@ class StudySphereFlowTests(unittest.TestCase):
 
         # Support ticket creation
         self.assertEqual(self._post("/support", {
-            "category": "Payment Issue", "subject": "Invoice question", "message": "Testing support ticket logging.",
+            "category": "Payment Issue", "subject": "UTR question", "message": "Testing support ticket logging.",
         }).status_code, 302)
         with self.app.app_context():
             self.assertEqual(SupportTicket.query.count(), 1)
