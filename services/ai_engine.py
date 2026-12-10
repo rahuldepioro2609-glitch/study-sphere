@@ -14,7 +14,7 @@ def _gemini_key():
 
 
 def _gemini_model():
-    return os.environ.get("GEMINI_MODEL", "gemini-2.5-flash").strip() or "gemini-2.5-flash"
+    return os.environ.get("GEMINI_MODEL", "gemini-3.5-flash-lite").strip() or "gemini-3.5-flash-lite"
 
 
 def _ssl_context():
@@ -40,7 +40,7 @@ def _gemini_headers(api_key):
 
 def _candidate_models():
     primary = _gemini_model()
-    models = [primary, "gemini-2.5-flash", "gemini-2.5-flash-lite", "gemini-2.0-flash"]
+    models = [primary, "gemini-3.5-flash-lite", "gemini-3.8-flash"]
     return list(dict.fromkeys(m for m in models if m))
 
 
