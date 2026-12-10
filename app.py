@@ -2,7 +2,7 @@ import os
 from datetime import date
 from pathlib import Path
 
-from flask import Flask, abort, redirect, render_template, request, url_for
+from flask import Flask, redirect, render_template, request, url_for
 from flask_login import current_user
 from sqlalchemy import event, inspect, text
 from sqlalchemy.engine import Engine
@@ -27,6 +27,10 @@ def _ensure_schema_columns():
         "user": [
             ("avatar_data", "TEXT"),
             ("email_login_alerts", "BOOLEAN NOT NULL DEFAULT 1"),
+            ("branch", "VARCHAR(120) NOT NULL DEFAULT ''"),
+            ("college", "VARCHAR(160) NOT NULL DEFAULT ''"),
+            ("notifications_enabled", "BOOLEAN NOT NULL DEFAULT 1"),
+            ("privacy_hide_email", "BOOLEAN NOT NULL DEFAULT 0"),
         ],
         "topic": [
             ("unit_name", "VARCHAR(120) NOT NULL DEFAULT 'Unit 1'"),
@@ -63,8 +67,14 @@ def create_app(test_config=None):
     login_manager.session_protection = "strong"
     cache.init_app(app)
 
-    from blueprints import ai_test, analytics, assistant, auth, dashboard, focus, marks, notes, planner, reports, syllabus
-    for module in (auth, dashboard, marks, planner, syllabus, ai_test, assistant, focus, notes, analytics, reports):
+    from blueprints import (
+        ai_test, analytics, assistant, auth, dashboard, focus,
+        marks, notes, planner, reports, settings, subscription, syllabus,
+    )
+    for module in (
+        auth, dashboard, marks, planner, syllabus, ai_test,
+        assistant, focus, notes, analytics, reports, subscription, settings,
+    ):
         app.register_blueprint(module.bp)
 
     @login_manager.user_loader
@@ -76,12 +86,22 @@ def create_app(test_config=None):
 
     @app.before_request
     def enforce_csrf():
+        if request.endpoint == "subscription.webhook":
+            return
         if request.method in {"POST", "PUT", "PATCH", "DELETE"}:
             require_csrf()
 
     @app.context_processor
     def inject_template_values():
-        return {"csrf_token": csrf_token, "current_year": date.today().year}
+        sub_state = None
+        if current_user.is_authenticated:
+            from services.subscription_service import get_user_subscription_state
+            sub_state = get_user_subscription_state(current_user.id)
+        return {
+            "csrf_token": csrf_token,
+            "current_year": date.today().year,
+            "global_sub": sub_state,
+        }
 
     @app.after_request
     def apply_security_headers(response):
@@ -103,6 +123,8 @@ def create_app(test_config=None):
     with app.app_context():
         db.create_all()
         _ensure_schema_columns()
+        from services.subscription_service import ensure_default_plans
+        ensure_default_plans()
     return app
 
 

@@ -16,6 +16,8 @@ class User(UserMixin, db.Model):
     email = db.Column(db.String(255), unique=True, nullable=False, index=True)
     password_hash = db.Column(db.String(255), nullable=False)
     course = db.Column(db.String(120), default="B.Tech Computer Science", nullable=False)
+    branch = db.Column(db.String(120), default="", nullable=False)
+    college = db.Column(db.String(160), default="", nullable=False)
     semester = db.Column(db.String(40), default="Semester 1", nullable=False)
     daily_study_goal_hours = db.Column(db.Float, default=3.0, nullable=False)
     daily_focus_goal_mins = db.Column(db.Integer, default=60, nullable=False)
@@ -23,6 +25,8 @@ class User(UserMixin, db.Model):
     last_active_date = db.Column(db.Date, nullable=True)
     avatar_data = db.Column(db.Text, nullable=True)
     email_login_alerts = db.Column(db.Boolean, default=True, nullable=False)
+    notifications_enabled = db.Column(db.Boolean, default=True, nullable=False)
+    privacy_hide_email = db.Column(db.Boolean, default=False, nullable=False)
     created_at = db.Column(db.DateTime(timezone=True), default=utcnow, nullable=False)
 
     subjects = db.relationship("Subject", back_populates="user", cascade="all, delete-orphan")
@@ -36,6 +40,9 @@ class User(UserMixin, db.Model):
     syllabus_documents = db.relationship("SyllabusDocument", back_populates="user", cascade="all, delete-orphan")
     topic_masteries = db.relationship("TopicMastery", back_populates="user", cascade="all, delete-orphan")
     assistant_messages = db.relationship("AssistantMessage", back_populates="user", cascade="all, delete-orphan")
+    subscriptions = db.relationship("UserSubscription", back_populates="user", cascade="all, delete-orphan")
+    transactions = db.relationship("PaymentTransaction", back_populates="user", cascade="all, delete-orphan")
+    support_tickets = db.relationship("SupportTicket", back_populates="user", cascade="all, delete-orphan")
 
     def set_password(self, password):
         self.password_hash = generate_password_hash(password)
@@ -213,3 +220,64 @@ class AssistantMessage(db.Model):
     created_at = db.Column(db.DateTime(timezone=True), default=utcnow, nullable=False)
 
     user = db.relationship("User", back_populates="assistant_messages")
+
+
+class SubscriptionPlan(db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    name = db.Column(db.String(80), nullable=False)
+    code = db.Column(db.String(30), unique=True, nullable=False, index=True)
+    price = db.Column(db.Integer, nullable=False, default=0)
+    billing_interval = db.Column(db.String(20), nullable=False, default="forever")
+    duration_days = db.Column(db.Integer, nullable=False, default=0)
+    features_json = db.Column(db.Text, nullable=False, default="[]")
+    is_active = db.Column(db.Boolean, nullable=False, default=True)
+    created_at = db.Column(db.DateTime(timezone=True), default=utcnow, nullable=False)
+    updated_at = db.Column(db.DateTime(timezone=True), default=utcnow, onupdate=utcnow, nullable=False)
+
+    subscriptions = db.relationship("UserSubscription", back_populates="plan")
+
+
+class UserSubscription(db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey("user.id", ondelete="CASCADE"), nullable=False, index=True)
+    plan_id = db.Column(db.Integer, db.ForeignKey("subscription_plan.id"), nullable=False)
+    status = db.Column(db.String(24), nullable=False, default="FREE", index=True)
+    starts_at = db.Column(db.DateTime(timezone=True), nullable=True)
+    expires_at = db.Column(db.DateTime(timezone=True), nullable=True, index=True)
+    payment_id = db.Column(db.String(120), nullable=True)
+    created_at = db.Column(db.DateTime(timezone=True), default=utcnow, nullable=False)
+    updated_at = db.Column(db.DateTime(timezone=True), default=utcnow, onupdate=utcnow, nullable=False)
+
+    user = db.relationship("User", back_populates="subscriptions")
+    plan = db.relationship("SubscriptionPlan", back_populates="subscriptions")
+    transactions = db.relationship("PaymentTransaction", back_populates="subscription")
+
+
+class PaymentTransaction(db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey("user.id", ondelete="CASCADE"), nullable=False, index=True)
+    subscription_id = db.Column(db.Integer, db.ForeignKey("user_subscription.id", ondelete="SET NULL"), nullable=True)
+    gateway = db.Column(db.String(30), nullable=False, default="razorpay")
+    gateway_order_id = db.Column(db.String(120), unique=True, nullable=False, index=True)
+    gateway_payment_id = db.Column(db.String(120), unique=True, nullable=True, index=True)
+    amount = db.Column(db.Integer, nullable=False, default=0)
+    currency = db.Column(db.String(10), nullable=False, default="INR")
+    status = db.Column(db.String(24), nullable=False, default="PENDING", index=True)
+    failure_reason = db.Column(db.String(255), nullable=False, default="")
+    verified_at = db.Column(db.DateTime(timezone=True), nullable=True)
+    created_at = db.Column(db.DateTime(timezone=True), default=utcnow, nullable=False)
+
+    user = db.relationship("User", back_populates="transactions")
+    subscription = db.relationship("UserSubscription", back_populates="transactions")
+
+
+class SupportTicket(db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey("user.id", ondelete="CASCADE"), nullable=False, index=True)
+    category = db.Column(db.String(40), nullable=False, default="General")
+    subject = db.Column(db.String(160), nullable=False)
+    message = db.Column(db.Text, nullable=False)
+    status = db.Column(db.String(20), nullable=False, default="Open")
+    created_at = db.Column(db.DateTime(timezone=True), default=utcnow, nullable=False)
+
+    user = db.relationship("User", back_populates="support_tickets")

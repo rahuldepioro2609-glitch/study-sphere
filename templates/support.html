@@ -1,0 +1,70 @@
+{% extends "base.html" %}
+{% block title %}Help & Support{% endblock %}{% block breadcrumb %}Help & Support{% endblock %}
+{% block content %}
+<div class="page-heading">
+  <div>
+    <div class="eyebrow">STUDENT HELP CENTER</div>
+    <h1>Help, FAQ &amp; Support</h1>
+    <p>Quick answers on plans, AI quizzes, billing, and direct support ticket submission.</p>
+  </div>
+</div>
+
+<div class="profile-layout">
+  <article class="panel profile-card">
+    <div class="panel-heading"><div><h2>Contact Support / Report Payment Issue</h2><p>Logged directly to your account history</p></div></div>
+    <form method="post" class="form-grid">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <label>Category
+        <select name="category">
+          <option value="Subscription & Billing">Subscription &amp; Billing</option>
+          <option value="Payment Issue">Payment Issue</option>
+          <option value="AI Quiz / Depali AI">AI Quiz / Depali AI</option>
+          <option value="Bug Report">Bug Report</option>
+          <option value="General">General</option>
+        </select>
+      </label>
+      <label>Subject<input name="subject" required minlength="3" maxlength="160" placeholder="Brief summary of your question"></label>
+      <label class="full">Message<textarea name="message" rows="4" required minlength="10" maxlength="2000" placeholder="Include Order ID if reporting a payment issue..."></textarea></label>
+      <div class="form-submit"><button class="btn-primary">Submit Request →</button></div>
+    </form>
+
+    {% if tickets %}
+    <div style="margin-top:22px;border-top:1px solid var(--line);padding-top:16px;">
+      <h2>Your Recent Requests</h2>
+      <div class="schedule-list">
+        {% for t in tickets %}
+        <div class="schedule-item">
+          <span class="schedule-mark">#{{ t.id }}</span>
+          <div class="schedule-copy"><b>{{ t.subject }}</b><small>{{ t.category }} · {{ t.created_at.strftime('%d %b %Y') }}</small></div>
+          <span class="status-tag pending">{{ t.status }}</span>
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+    {% endif %}
+  </article>
+
+  <aside class="panel goal-card">
+    <div class="feature-icon purple">?</div>
+    <h2>Frequently Asked Questions</h2>
+    <div class="faq-list">
+      <details open>
+        <summary>What is the difference between Monthly (₹120) and Yearly (₹600)?</summary>
+        <p>Monthly costs ₹120 for 30 days. Yearly costs ₹600 once for a full 12 months (effective ₹50/month, saving ₹840 / ~58.33%) and includes all premium features.</p>
+      </details>
+      <details>
+        <summary>Will I be charged automatically next month or next year?</summary>
+        <p>No. StudySphere uses one-time verified Razorpay payments with no automatic recurring debit mandate.</p>
+      </details>
+      <details>
+        <summary>How do I get a payment receipt / invoice?</summary>
+        <p>Go to Subscription → Payment &amp; Transaction History and click Download PDF next to any verified payment.</p>
+      </details>
+      <details>
+        <summary>What if my payment succeeded but Pro didn't activate?</summary>
+        <p>Submit a ticket under "Payment Issue" with your Razorpay Order ID and we will synchronize your membership immediately.</p>
+      </details>
+    </div>
+  </aside>
+</div>
+{% endblock %}

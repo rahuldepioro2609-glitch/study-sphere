@@ -125,9 +125,25 @@ def index():
     )
 
 
+def _check_quiz_entitlement():
+    from services.subscription_service import FREE_DAILY_AI_QUIZZES, get_user_subscription_state
+    sub_state = get_user_subscription_state(current_user.id)
+    if sub_state["is_premium"]:
+        return True
+    day_start = datetime.now(timezone.utc).replace(hour=0, minute=0, second=0, microsecond=0)
+    today_count = TestAttempt.query.filter(
+        TestAttempt.user_id == current_user.id,
+        TestAttempt.created_at >= day_start,
+    ).count()
+    return today_count < FREE_DAILY_AI_QUIZZES
+
+
 @bp.get("/topic/<int:topic_id>")
 @login_required
 def topic_quiz(topic_id):
+    if not _check_quiz_entitlement():
+        flash("You've reached today's Free plan AI quiz limit (5/day). Upgrade to StudySphere Pro for unlimited AI quizzes.", "error")
+        return redirect(url_for("ai_test.index", upgrade="1"))
     topic = owned_topic(topic_id)
     subject = owned_subject(topic.subject_id)
     count = request.args.get("count", 10, type=int)
@@ -154,6 +170,9 @@ def topic_quiz(topic_id):
 @login_required
 def generate():
     require_csrf()
+    if not _check_quiz_entitlement():
+        flash("You've reached today's Free plan AI quiz limit (5/day). Upgrade to StudySphere Pro for unlimited AI quizzes.", "error")
+        return redirect(url_for("ai_test.index", upgrade="1"))
     subject_id = request.form.get("subject_id", type=int)
     if not subject_id:
         flash("Please select a subject to generate a quiz.", "error")

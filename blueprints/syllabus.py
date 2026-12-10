@@ -39,6 +39,17 @@ def index():
 @login_required
 def add_subject():
     require_csrf()
+    from services.subscription_service import FREE_MAX_SUBJECTS, get_user_subscription_state
+    sub_state = get_user_subscription_state(current_user.id)
+    if not sub_state["is_premium"]:
+        current_count = Subject.query.filter_by(user_id=current_user.id).count()
+        if current_count >= FREE_MAX_SUBJECTS:
+            flash(
+                f"Free plan supports up to {FREE_MAX_SUBJECTS} subjects. Upgrade to StudySphere Pro for unlimited subjects.",
+                "error",
+            )
+            return redirect(url_for("syllabus.index", upgrade="1"))
+
     name = request.form.get("name", "").strip()
     code = request.form.get("code", "").strip()
     color = request.form.get("color", "#6366f1")

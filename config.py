@@ -37,4 +37,8 @@ class Config:
     SMTP_PASSWORD = os.environ.get("SMTP_PASSWORD", "").strip()
     SMTP_FROM = os.environ.get("SMTP_FROM", "").strip()
     SMTP_USE_TLS = os.environ.get("SMTP_USE_TLS", "1").strip() != "0"
+    RAZORPAY_KEY_ID = os.environ.get("RAZORPAY_KEY_ID", "").strip()
+    RAZORPAY_KEY_SECRET = os.environ.get("RAZORPAY_KEY_SECRET", "").strip()
+    RAZORPAY_WEBHOOK_SECRET = os.environ.get("RAZORPAY_WEBHOOK_SECRET", "").strip()
+    RAZORPAY_TEST_MODE = os.environ.get("RAZORPAY_TEST_MODE", "1").strip() != "0"
 

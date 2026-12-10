@@ -1,0 +1,251 @@
+{% extends "base.html" %}
+{% block title %}Subscription{% endblock %}{% block breadcrumb %}Subscription{% endblock %}
+{% block content %}
+<section class="sub-hero-banner">
+  <div class="sub-hero-copy">
+    <span class="sub-pro-pill">👑 StudySphere Pro</span>
+    <h1>Unlock the Full Power of <span>StudySphere</span></h1>
+    <p>Get unlimited access to AI-powered study tools, smart planning, deep analytics, and Depali AI mentoring.</p>
+  </div>
+  <div class="sub-hero-status">
+    <div class="sub-status-card">
+      <small>CURRENT PLAN</small>
+      <strong>{{ sub_state.plan_name }}</strong>
+      <span class="sub-status-badge status-{{ sub_state.status|lower }}">{{ sub_state.status }}</span>
+      {% if sub_state.is_premium and sub_state.expires_at %}
+      <p>Valid until {{ sub_state.expires_at.strftime('%d %b %Y') }} · {{ sub_state.days_remaining }} day(s) remaining</p>
+      {% else %}
+      <p>Upgrade anytime — transparent INR pricing, zero hidden fees.</p>
+      {% endif %}
+    </div>
+  </div>
+</section>
+
+<div class="sub-toggle-wrap">
+  <div class="sub-toggle" role="tablist" aria-label="Billing highlight">
+    <button type="button" class="sub-toggle-btn" data-highlight="monthly">Monthly · ₹120/mo</button>
+    <button type="button" class="sub-toggle-btn active" data-highlight="yearly">Yearly · ₹600/yr <span>Save 58%</span></button>
+  </div>
+</div>
+
+<div class="sub-pricing-grid">
+  {% for plan in plans %}
+  {% set is_current = (sub_state.plan_code == plan.code and (plan.code == 'free' or sub_state.is_premium)) %}
+  <article class="panel sub-plan-card {% if plan.code == 'yearly' %}sub-plan-featured{% endif %}" data-plan-card="{{ plan.code }}">
+    {% if plan.code == 'yearly' %}
+    <div class="sub-best-value">★ BEST VALUE</div>
+    {% endif %}
+    <div class="sub-plan-head">
+      <div class="sub-plan-icon {{ plan.code }}">
+        {% if plan.code == 'free' %}🌱{% elif plan.code == 'monthly' %}⚡{% else %}👑{% endif %}
+      </div>
+      <div>
+        <h2>{{ plan.name }}</h2>
+        <p>
+          {% if plan.code == 'free' %}Perfect to get started
+          {% elif plan.code == 'monthly' %}For focused, short-term learning
+          {% else %}Best value for the whole year{% endif %}
+        </p>
+      </div>
+      {% if plan.code == 'yearly' %}<span class="sub-save-tag">Save 58%</span>{% endif %}
+    </div>
+
+    <div class="sub-price-row">
+      <strong>₹{{ plan.price }}</strong>
+      <span>/ {{ 'forever' if plan.code == 'free' else ('month' if plan.code == 'monthly' else 'year') }}</span>
+    </div>
+    {% if plan.code == 'yearly' %}
+    <div class="sub-price-sub">Just <b>₹50 / month</b> · Billed ₹600 once for 12 months (Save ₹840)</div>
+    {% elif plan.code == 'monthly' %}
+    <div class="sub-price-sub">Billed ₹120 for 1 month (30 days) · No auto-debit mandate</div>
+    {% else %}
+    <div class="sub-price-sub">No credit card required · No expiry</div>
+    {% endif %}
+
+    <div class="sub-cta-wrap">
+      {% if is_current %}
+      <button type="button" class="btn-outline wide" disabled>Your Current Plan</button>
+      {% elif plan.code == 'free' %}
+      <button type="button" class="btn-outline wide" disabled>Included Free Tier</button>
+      {% else %}
+      <button type="button" class="btn-primary wide sub-checkout-btn" data-plan="{{ plan.code }}" data-label="{{ plan.name }} (₹{{ plan.price }})">
+        {{ 'Get Monthly Plan' if plan.code == 'monthly' else 'Get Yearly Plan' }} →
+      </button>
+      {% endif %}
+    </div>
+
+    <div class="sub-feat-title">
+      {% if plan.code == 'free' %}What you get:{% elif plan.code == 'monthly' %}Everything in Free, plus:{% else %}Everything in Monthly, plus:{% endif %}
+    </div>
+    <ul class="sub-feat-list">
+      {% for feat in plan.features %}
+      <li><span>✓</span> {{ feat }}</li>
+      {% endfor %}
+    </ul>
+  </article>
+  {% endfor %}
+</div>
+
+<div class="sub-trust-strip">
+  <div><span>🛡️</span><div><b>Secure Payment</b><small>Razorpay HMAC-SHA256 verified</small></div></div>
+  <div><span>🔄</span><div><b>Cancel Anytime</b><small>No hidden charges or auto-debit</small></div></div>
+  <div><span>🎁</span><div><b>Instant Access</b><small>Activated right after verification</small></div></div>
+  <div><span>🎧</span><div><b>Student Support</b><small>Dedicated billing &amp; study help</small></div></div>
+</div>
+
+{% if sub_state.is_premium %}
+<div class="panel sub-manage-panel">
+  <div>
+    <h2>Manage Active Membership</h2>
+    <p>You are on <b>{{ sub_state.plan_name }}</b> (Started {{ sub_state.starts_at.strftime('%d %b %Y') if sub_state.starts_at else '—' }} · Expires {{ sub_state.expires_at.strftime('%d %b %Y') if sub_state.expires_at else '—' }}). One-time payments never auto-charge.</p>
+  </div>
+  <form method="post" action="{{ url_for('subscription.cancel') }}" onsubmit="return confirm('Cancel your active subscription?');">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <button class="btn-outline" type="submit">Cancel Membership</button>
+  </form>
+</div>
+{% endif %}
+
+{% if not razorpay_configured %}
+<div class="panel sub-config-note">
+  <b>Razorpay Test/Live Mode Notice:</b> Set <code>RAZORPAY_KEY_ID</code>, <code>RAZORPAY_KEY_SECRET</code>, and <code>RAZORPAY_WEBHOOK_SECRET</code> in your environment variables to enable live Razorpay checkout. Subscriptions are never activated without server-side payment signature verification.
+</div>
+{% endif %}
+
+<section class="panel table-panel" style="margin-top:16px;">
+  <div class="panel-heading">
+    <div><h2>Payment &amp; Transaction History</h2><p>Verified receipts and checkout records for your account</p></div>
+    <a class="small-link" href="{{ url_for('settings.support') }}">Payment help →</a>
+  </div>
+  {% if transactions %}
+  <div style="overflow-x:auto;">
+    <table class="data-table">
+      <thead><tr><th>Date</th><th>Order ID</th><th>Payment ID</th><th>Amount</th><th>Status</th><th>Invoice</th></tr></thead>
+      <tbody>
+        {% for tx in transactions %}
+        <tr>
+          <td>{{ tx.created_at.strftime('%d %b %Y, %H:%M') }}</td>
+          <td><code>{{ tx.gateway_order_id }}</code></td>
+          <td><code>{{ tx.gateway_payment_id or '—' }}</code></td>
+          <td><b>₹{{ tx.amount }} {{ tx.currency }}</b></td>
+          <td><span class="status-tag {{ 'completed' if tx.status == 'PAID' else ('pending' if tx.status == 'PENDING' else 'weak') }}">{{ tx.status }}</span></td>
+          <td>
+            {% if tx.status == 'PAID' %}
+            <a class="small-link" href="{{ url_for('subscription.download_invoice', tx_id=tx.id) }}">Download PDF</a>
+            {% else %}
+            <span class="table-sub">{{ tx.failure_reason or '—' }}</span>
+            {% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <div class="empty-state compact">
+    <span>💳</span><b>No transactions yet</b>
+    <small>Your verified payments and downloadable PDF invoices will appear here.</small>
+  </div>
+  {% endif %}
+</section>
+<div id="subToast" class="sub-toast" hidden></div>
+{% endblock %}
+{% block scripts %}
+<script src="https://checkout.razorpay.com/v1/checkout.js"></script>
+<script>
+(() => {
+  const csrf = document.querySelector('meta[name="csrf-token"]')?.content || "";
+  const toast = document.getElementById("subToast");
+  function showToast(msg, isError = false) {
+    if (!toast) return;
+    toast.textContent = msg;
+    toast.className = "sub-toast" + (isError ? " error" : "");
+    toast.hidden = false;
+    window.setTimeout(() => { toast.hidden = true; }, 5000);
+  }
+
+  document.querySelectorAll(".sub-toggle-btn").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      document.querySelectorAll(".sub-toggle-btn").forEach((b) => b.classList.remove("active"));
+      btn.classList.add("active");
+      const target = btn.dataset.highlight;
+      document.querySelectorAll("[data-plan-card]").forEach((card) => {
+        card.classList.toggle("sub-plan-featured", card.dataset.planCard === target);
+      });
+    });
+  });
+
+  document.querySelectorAll(".sub-checkout-btn").forEach((btn) => {
+    btn.addEventListener("click", async () => {
+      const planCode = btn.dataset.plan;
+      const origText = btn.textContent;
+      btn.disabled = true;
+      btn.textContent = "Creating secure order…";
+      try {
+        const res = await fetch("/subscription/create-order", {
+          method: "POST",
+          headers: {"Content-Type": "application/json", "X-CSRF-Token": csrf},
+          body: JSON.stringify({plan_code: planCode}),
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          showToast(data.error || "Unable to initiate checkout.", true);
+          btn.disabled = false;
+          btn.textContent = origText;
+          return;
+        }
+        const order = data.order;
+        if (typeof Razorpay === "undefined") {
+          showToast("Razorpay Checkout script failed to load. Check your connection.", true);
+          btn.disabled = false;
+          btn.textContent = origText;
+          return;
+        }
+        const rzp = new Razorpay({
+          key: order.key_id,
+          amount: order.amount,
+          currency: order.currency,
+          name: "StudySphere",
+          description: `${order.plan_name} (₹${order.amount_inr}/${order.billing_interval})`,
+          order_id: order.order_id,
+          prefill: data.prefill,
+          theme: {color: "#6366f1"},
+          handler: async (response) => {
+            showToast("Verifying payment on server…");
+            const vRes = await fetch("/subscription/verify-payment", {
+              method: "POST",
+              headers: {"Content-Type": "application/json", "X-CSRF-Token": csrf},
+              body: JSON.stringify({
+                razorpay_order_id: response.razorpay_order_id,
+                razorpay_payment_id: response.razorpay_payment_id,
+                razorpay_signature: response.razorpay_signature,
+              }),
+            });
+            const vData = await vRes.json();
+            if (vRes.ok && vData.success) {
+              showToast(vData.message || "Premium activated!");
+              window.setTimeout(() => window.location.reload(), 900);
+            } else {
+              showToast(vData.error || "Payment verification failed.", true);
+              btn.disabled = false;
+              btn.textContent = origText;
+            }
+          },
+          modal: {
+            ondismiss: () => {
+              btn.disabled = false;
+              btn.textContent = origText;
+            }
+          }
+        });
+        rzp.open();
+      } catch {
+        showToast("Network error while starting checkout.", true);
+        btn.disabled = false;
+        btn.textContent = origText;
+      }
+    });
+  });
+})();
+</script>
+{% endblock %}

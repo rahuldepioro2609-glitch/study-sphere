@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@500;600;700;800&display=swap" rel="stylesheet">
   <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
-  <link href="{{ url_for('static', filename='css/app.css', v='7') }}" rel="stylesheet">
+  <link href="{{ url_for('static', filename='css/app.css', v='8') }}" rel="stylesheet">
   {% block head %}{% endblock %}
 </head>
 <body>
@@ -41,7 +41,7 @@
       </a>
       <a class="{{ 'active' if request.endpoint and request.endpoint.startswith('notes.') }}" href="{{ url_for('notes.index') }}">
         <svg class="nav-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
-        Notes & To-Do
+        Notes &amp; To-Do
       </a>
       <a class="{{ 'active' if request.endpoint and request.endpoint.startswith('syllabus.') }}" href="{{ url_for('syllabus.index') }}">
         <svg class="nav-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>
@@ -63,11 +63,24 @@
         <svg class="nav-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
         Reports
       </a>
+      <a class="side-sub-link {{ 'active' if request.endpoint and request.endpoint.startswith('subscription.') }}" href="{{ url_for('subscription.index') }}">
+        <svg class="nav-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m2 4 3 12h14l3-12-6 7-4-7-4 7-6-7zm3 16h14"/></svg>
+        Subscription
+        <span class="side-pro-tag">{{ 'ACTIVE' if global_sub and global_sub.is_premium else 'PRO' }}</span>
+      </a>
     </nav>
     <div class="side-bottom">
       <a class="{{ 'active' if request.endpoint == 'auth.profile' }}" href="{{ url_for('auth.profile') }}">
         <svg class="nav-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
         Profile
+      </a>
+      <a class="{{ 'active' if request.endpoint == 'settings.index' }}" href="{{ url_for('settings.index') }}">
+        <svg class="nav-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+        Settings
+      </a>
+      <a class="{{ 'active' if request.endpoint == 'settings.support' }}" href="{{ url_for('settings.support') }}">
+        <svg class="nav-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+        Help &amp; Support
       </a>
       <form method="post" action="{{ url_for('auth.logout') }}">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
@@ -88,8 +101,18 @@
       <div class="crumb">Workspace <span>/</span> <b>{% block breadcrumb %}Dashboard{% endblock %}</b></div>
       <div class="top-actions">
         <button type="button" class="cmd-trigger" id="cmdPaletteOpen" title="Quick jump (Ctrl/Cmd + K)">
-          <span>Quick jump…</span><kbd>⌘K</kbd>
+          <span>Search anything…</span><kbd>⌘K</kbd>
         </button>
+        <div class="notif-wrap">
+          <button type="button" class="theme-toggle notif-btn" id="notifToggle" aria-label="Notifications" title="Notifications">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+            <span class="notif-dot" id="notifDot" hidden></span>
+          </button>
+          <div class="notif-dropdown" id="notifDropdown" hidden>
+            <div class="notif-head"><b>Notifications</b><a href="{{ url_for('settings.index') }}">Preferences</a></div>
+            <div class="notif-list" id="notifList"><div class="cmd-empty">Loading…</div></div>
+          </div>
+        </div>
         <span class="today-label">{{ current_user.semester }}</span>
         <button class="theme-toggle" id="themeToggle" aria-label="Toggle color theme" title="Toggle light/dark theme">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg>
@@ -100,10 +123,11 @@
     <section class="page-content">
       {% with messages = get_flashed_messages(with_categories=true) %}{% if messages %}<div class="flash-stack">{% for category, message in messages %}<div class="flash {{ category }}">{{ message }}<button type="button" class="flash-close" onclick="this.parentElement.remove()">×</button></div>{% endfor %}</div>{% endif %}{% endwith %}
       {% block content %}{% endblock %}
-      <footer class="footer">© {{ current_year }} StudySphere <span>Built for focused, measurable progress.</span></footer>
+      <footer class="footer">© {{ current_year }} StudySphere <span>Plan · Learn · Grow</span></footer>
     </section>
   </main>
 </div>
+
 <div class="cmd-backdrop" id="cmdBackdrop" hidden>
   <div class="cmd-modal" role="dialog" aria-modal="true" aria-label="Quick command palette">
     <div class="cmd-input-row">
@@ -114,6 +138,31 @@
     <div class="cmd-results" id="cmdResults"></div>
   </div>
 </div>
+
+<div class="cmd-backdrop" id="upgradeModal" hidden>
+  <div class="upgrade-modal" role="dialog" aria-modal="true" aria-label="Upgrade to StudySphere Premium">
+    <button type="button" class="upgrade-close" id="upgradeClose" aria-label="Dismiss upgrade modal">×</button>
+    <span class="sub-pro-pill">👑 StudySphere Pro</span>
+    <h2>Unlock Your Full Learning Potential</h2>
+    <p>Upgrade to StudySphere Premium and get unlimited subjects, unlimited AI quizzes, Depali AI mentoring, and detailed PDF reports.</p>
+    <div class="upgrade-plans">
+      <div class="upgrade-plan-box">
+        <small>Monthly Premium</small>
+        <strong>₹120<span>/month</span></strong>
+        <p>Flexible 30-day access</p>
+        <a class="btn-outline wide" href="{{ url_for('subscription.index') }}">Choose Monthly</a>
+      </div>
+      <div class="upgrade-plan-box featured">
+        <span class="mini-save-pill">Save 58%</span>
+        <small>Yearly Premium</small>
+        <strong>₹600<span>/year</span></strong>
+        <p>Just ₹50/month · Save ₹840</p>
+        <a class="btn-primary wide" href="{{ url_for('subscription.index') }}">Choose Yearly →</a>
+      </div>
+    </div>
+  </div>
+</div>
+
 {% if request.endpoint != 'assistant.index' %}
 <div class="depali-widget" id="depaliWidget">
   <button type="button" class="depali-fab" id="depaliFab" aria-label="Open Depali AI Assistant">
@@ -155,7 +204,7 @@
 </div>
 {% endif %}
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
-<script src="{{ url_for('static', filename='js/app.js', v='5') }}"></script>
+<script src="{{ url_for('static', filename='js/app.js', v='6') }}"></script>
 {% block scripts %}{% endblock %}
 </body>
 </html>

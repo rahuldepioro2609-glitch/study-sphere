@@ -369,4 +369,56 @@ function initFocusTimer(config) {
       renderWidgetBubble("assistant", "Network error. Please try again.");
     }
   });
+
+  // Live Notification Center dropdown
+  const notifBtn = document.getElementById("notifToggle");
+  const notifDrop = document.getElementById("notifDropdown");
+  const notifList = document.getElementById("notifList");
+  const notifDot = document.getElementById("notifDot");
+
+  async function fetchNotifications() {
+    if (!notifList) return;
+    try {
+      const res = await fetch("/notifications");
+      if (!res.ok) return;
+      const data = await res.json();
+      const items = data.items || [];
+      if (notifDot) notifDot.hidden = items.length === 0;
+      if (!items.length) {
+        notifList.innerHTML = '<div class="cmd-empty">No new notifications.</div>';
+        return;
+      }
+      notifList.innerHTML = items.map((n) => (
+        `<a class="notif-item" href="${n.url}"><b>${n.title}</b><small>${n.detail}</small></a>`
+      )).join("");
+    } catch {
+      notifList.innerHTML = '<div class="cmd-empty">Unable to load notifications.</div>';
+    }
+  }
+  if (notifBtn) {
+    fetchNotifications();
+    notifBtn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      if (!notifDrop) return;
+      notifDrop.hidden = !notifDrop.hidden;
+      if (!notifDrop.hidden) fetchNotifications();
+    });
+    document.addEventListener("click", (e) => {
+      if (notifDrop && !notifDrop.hidden && !notifDrop.contains(e.target) && e.target !== notifBtn) {
+        notifDrop.hidden = true;
+      }
+    });
+  }
+
+  // Global Dismissible Premium Upgrade Modal
+  const upgradeModal = document.getElementById("upgradeModal");
+  const upgradeClose = document.getElementById("upgradeClose");
+  function openUpgrade() { if (upgradeModal) upgradeModal.hidden = false; }
+  function closeUpgrade() { if (upgradeModal) upgradeModal.hidden = true; }
+  upgradeClose?.addEventListener("click", closeUpgrade);
+  upgradeModal?.addEventListener("click", (e) => { if (e.target === upgradeModal) closeUpgrade(); });
+  document.querySelectorAll("[data-open-upgrade]").forEach((el) => el.addEventListener("click", openUpgrade));
+  if (new URLSearchParams(window.location.search).get("upgrade") === "1") {
+    openUpgrade();
+  }
 })();

@@ -8,7 +8,10 @@ from app import create_app
 from blueprints.dashboard import dashboard_data
 from blueprints.marks import category_for
 from extensions import db
-from models import Mark, StudyPlan, Subject, StickyNote, SyllabusDocument, Task, TestAttempt, Topic, TopicMastery, User
+from models import (
+    Mark, PaymentTransaction, StudyPlan, Subject, StickyNote, SubscriptionPlan,
+    SupportTicket, SyllabusDocument, Task, TestAttempt, Topic, TopicMastery, User, UserSubscription,
+)
 
 
 class StudySphereFlowTests(unittest.TestCase):
@@ -420,6 +423,111 @@ class StudySphereFlowTests(unittest.TestCase):
         clear_resp = self._post("/assistant/clear", {})
         self.assertEqual(clear_resp.status_code, 302)
         self.assertEqual(len(self.client.get("/assistant/history").get_json()["messages"]), 0)
+
+    def test_subscription_razorpay_verification_webhook_entitlements_and_settings(self):
+        import hashlib
+        import hmac
+
+        self.app.config["RAZORPAY_KEY_ID"] = "rzp_test_demo"
+        self.app.config["RAZORPAY_KEY_SECRET"] = "rzp_test_secret_123"
+        self.app.config["RAZORPAY_WEBHOOK_SECRET"] = "whsec_test_456"
+
+        with self.app.app_context():
+            free_p = SubscriptionPlan.query.filter_by(code="free").first()
+            monthly_p = SubscriptionPlan.query.filter_by(code="monthly").first()
+            yearly_p = SubscriptionPlan.query.filter_by(code="yearly").first()
+            self.assertEqual(free_p.price, 0)
+            self.assertEqual(monthly_p.price, 120)
+            self.assertEqual(monthly_p.duration_days, 30)
+            self.assertEqual(yearly_p.price, 600)
+            self.assertEqual(yearly_p.duration_days, 365)
+
+        self.assertEqual(self.client.get("/subscription/").status_code, 200)
+        self.assertEqual(self.client.get("/settings").status_code, 200)
+        self.assertEqual(self.client.get("/support").status_code, 200)
+        self.assertEqual(self.client.get("/notifications").status_code, 200)
+
+        # Free plan enforces max 3 subjects server-side
+        for i in range(3):
+            self.assertEqual(self._post("/syllabus/subjects/add", {
+                "name": f"Sub {i+1}", "code": f"S{i+1}", "color": "#6366f1", "target_percentage": "75",
+            }).status_code, 302)
+        blocked = self._post("/syllabus/subjects/add", {
+            "name": "Sub 4 Blocked", "code": "S4", "color": "#6366f1", "target_percentage": "75",
+        })
+        self.assertEqual(blocked.status_code, 302)
+        self.assertIn("upgrade=1", blocked.headers["Location"])
+        with self.app.app_context():
+            self.assertEqual(Subject.query.count(), 3)
+
+        # Create pending Razorpay order & verify invalid signature is rejected
+        with self.app.app_context():
+            user = User.query.filter_by(email="alex@example.test").first()
+            yearly_p = SubscriptionPlan.query.filter_by(code="yearly").first()
+            sub = UserSubscription(user_id=user.id, plan_id=yearly_p.id, status="PENDING")
+            db.session.add(sub)
+            db.session.flush()
+            tx = PaymentTransaction(
+                user_id=user.id, subscription_id=sub.id, gateway="razorpay",
+                gateway_order_id="order_test_001", amount=600, currency="INR", status="PENDING",
+            )
+            db.session.add(tx)
+            db.session.commit()
+            tx_id = tx.id
+
+        token = self._csrf(self.client, "/subscription/")
+        bad_verify = self.client.post(
+            "/subscription/verify-payment",
+            json={"razorpay_order_id": "order_test_001", "razorpay_payment_id": "pay_001", "razorpay_signature": "invalid"},
+            headers={"X-CSRF-Token": token},
+        )
+        self.assertEqual(bad_verify.status_code, 400)
+
+        # Reset to pending & verify valid HMAC-SHA256 signature activates Yearly Pro
+        with self.app.app_context():
+            tx = db.session.get(PaymentTransaction, tx_id)
+            tx.status = "PENDING"
+            tx.subscription.status = "PENDING"
+            db.session.commit()
+
+        valid_sig = hmac.new(b"rzp_test_secret_123", b"order_test_001|pay_valid_001", hashlib.sha256).hexdigest()
+        ok_verify = self.client.post(
+            "/subscription/verify-payment",
+            json={"razorpay_order_id": "order_test_001", "razorpay_payment_id": "pay_valid_001", "razorpay_signature": valid_sig},
+            headers={"X-CSRF-Token": token},
+        )
+        self.assertEqual(ok_verify.status_code, 200)
+        self.assertTrue(ok_verify.get_json()["success"])
+
+        # Idempotent duplicate webhook does not fail or double-activate
+        wh_body = json.dumps({"event": "payment.captured", "payload": {"payment": {"entity": {"order_id": "order_test_001", "id": "pay_valid_001"}}}}).encode()
+        wh_sig = hmac.new(b"whsec_test_456", wh_body, hashlib.sha256).hexdigest()
+        wh_resp = self.client.post("/subscription/webhook", data=wh_body, headers={"X-Razorpay-Signature": wh_sig})
+        self.assertEqual(wh_resp.status_code, 200)
+
+        # Invoice PDF works for verified PAID transaction
+        inv_pdf = self.client.get(f"/subscription/invoice/{tx_id}.pdf")
+        self.assertEqual(inv_pdf.status_code, 200)
+        self.assertTrue(inv_pdf.data.startswith(b"%PDF"))
+
+        # Premium user can now add a 4th subject
+        self.assertEqual(self._post("/syllabus/subjects/add", {
+            "name": "Sub 4 Unlocked", "code": "S4", "color": "#6366f1", "target_percentage": "75",
+        }).status_code, 302)
+        with self.app.app_context():
+            self.assertEqual(Subject.query.count(), 4)
+
+        # Support ticket creation
+        self.assertEqual(self._post("/support", {
+            "category": "Payment Issue", "subject": "Invoice question", "message": "Testing support ticket logging.",
+        }).status_code, 302)
+        with self.app.app_context():
+            self.assertEqual(SupportTicket.query.count(), 1)
+
+        # Cancel active membership
+        self.assertEqual(self._post("/subscription/cancel", {}).status_code, 302)
+        with self.app.app_context():
+            self.assertEqual(db.session.get(PaymentTransaction, tx_id).subscription.status, "CANCELLED")
 
 
 if __name__ == "__main__":

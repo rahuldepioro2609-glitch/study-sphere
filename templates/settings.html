@@ -1,0 +1,67 @@
+{% extends "base.html" %}
+{% block title %}Settings{% endblock %}{% block breadcrumb %}Settings{% endblock %}
+{% block content %}
+<div class="page-heading">
+  <div>
+    <div class="eyebrow">PREFERENCES &amp; SECURITY</div>
+    <h1>Account Settings</h1>
+    <p>Manage your academic profile, notifications, password, privacy, and subscription.</p>
+  </div>
+</div>
+
+<div class="profile-layout">
+  <div style="display:grid;gap:16px;">
+    <article class="panel profile-card">
+      <div class="panel-heading"><div><h2>Academic &amp; Notification Preferences</h2><p>Saved securely to your account</p></div></div>
+      <form method="post" class="form-grid">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="action" value="preferences">
+        <label>College / Institute<input name="college" maxlength="160" placeholder="Your college or university" value="{{ current_user.college }}"></label>
+        <label>Branch / Stream<input name="branch" maxlength="120" placeholder="e.g. Computer Science & Engineering" value="{{ current_user.branch }}"></label>
+        <label>Course<input name="course" maxlength="120" value="{{ current_user.course }}"></label>
+        <label>Semester<input name="semester" maxlength="40" value="{{ current_user.semester }}"></label>
+        <label class="full inline-check">
+          <input type="checkbox" name="notifications_enabled" {% if current_user.notifications_enabled %}checked{% endif %}>
+          Enable in-app notifications (study sessions, weak topics, streak &amp; expiry reminders)
+        </label>
+        <label class="full inline-check">
+          <input type="checkbox" name="email_login_alerts" {% if current_user.email_login_alerts %}checked{% endif %}>
+          Send email notification after sign-in
+        </label>
+        <label class="full inline-check">
+          <input type="checkbox" name="privacy_hide_email" {% if current_user.privacy_hide_email %}checked{% endif %}>
+          Mask email address on shared PDF exports
+        </label>
+        <div class="form-submit"><button class="btn-primary">Save settings →</button></div>
+      </form>
+    </article>
+
+    <article class="panel profile-card">
+      <div class="panel-heading"><div><h2>Change Password</h2><p>Use at least 8 characters with letters and numbers</p></div></div>
+      <form method="post" class="form-grid">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="action" value="password">
+        <label class="full">Current password<input type="password" name="current_password" required autocomplete="current-password"></label>
+        <label>New password<input type="password" name="new_password" required minlength="8" autocomplete="new-password"></label>
+        <label>Confirm new password<input type="password" name="confirm_password" required minlength="8" autocomplete="new-password"></label>
+        <div class="form-submit"><button class="btn-outline">Update password</button></div>
+      </form>
+    </article>
+  </div>
+
+  <aside class="panel goal-card">
+    <div class="feature-icon purple">👑</div>
+    <h2>Membership</h2>
+    <p>Current plan and billing status for your StudySphere workspace.</p>
+    <div class="goal-stat"><span>Plan</span><b>{{ sub_state.plan_name }}</b></div>
+    <div class="goal-stat"><span>Status</span><b>{{ sub_state.status }}</b></div>
+    {% if sub_state.is_premium and sub_state.expires_at %}
+    <div class="goal-stat"><span>Expires</span><b>{{ sub_state.expires_at.strftime('%d %b %Y') }}</b></div>
+    <div class="goal-stat"><span>Remaining</span><b>{{ sub_state.days_remaining }} days</b></div>
+    {% endif %}
+    <a class="btn-primary wide" style="margin-top:14px;" href="{{ url_for('subscription.index') }}">
+      {{ 'Manage Subscription' if sub_state.is_premium else 'Upgrade to Pro →' }}
+    </a>
+  </aside>
+</div>
+{% endblock %}
