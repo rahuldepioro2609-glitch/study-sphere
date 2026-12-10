@@ -84,9 +84,13 @@ def parse_int(value, field_name, minimum=None, maximum=None):
     return result
 
 
-def commit_changes():
+def commit_changes(user_id=None):
     db.session.commit()
-    invalidate_user_cache(current_user.id)
+    target_id = user_id if user_id is not None else (
+        current_user.id if getattr(current_user, "is_authenticated", False) else None
+    )
+    if target_id is not None:
+        invalidate_user_cache(target_id)
 
 
 def safe_form(action):

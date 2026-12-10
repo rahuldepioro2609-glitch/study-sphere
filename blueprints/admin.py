@@ -223,8 +223,8 @@ def verify_utr(tx_id):
     approved = action != "reject"
     ok, message, _sub = verify_upi_transaction(tx_id, approve=approved, reason=reason)
     if ok:
-        commit_changes()
         tx = db.session.get(PaymentTransaction, tx_id)
+        commit_changes(user_id=tx.user_id if tx else None)
         if tx:
             student = db.session.get(User, tx.user_id)
             plan_name = tx.subscription.plan.name if tx.subscription and tx.subscription.plan else "StudySphere Pro"
@@ -256,7 +256,7 @@ def toggle_user_pro(user_id):
         active_subs = UserSubscription.query.filter_by(user_id=target.id, status="ACTIVE").all()
         for sub in active_subs:
             sub.status = "CANCELLED"
-        commit_changes()
+        commit_changes(user_id=target.id)
         flash(f"Revoked Pro access for {target.name}.", "success")
     else:
         plan = SubscriptionPlan.query.filter_by(code="monthly").first()
@@ -275,7 +275,7 @@ def toggle_user_pro(user_id):
             payment_id="ADMIN-GRANT",
         )
         db.session.add(granted)
-        commit_changes()
+        commit_changes(user_id=target.id)
         flash(f"Granted 30-day Pro access to {target.name}.", "success")
 
     return redirect(url_for("admin.index"))
@@ -288,6 +288,6 @@ def resolve_ticket(ticket_id):
     if not ticket:
         abort(404)
     ticket.status = "Resolved"
-    commit_changes()
+    commit_changes(user_id=ticket.user_id)
     flash(f"Support ticket #{ticket.id} marked as Resolved.", "success")
     return redirect(url_for("admin.index"))
