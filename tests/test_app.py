@@ -26,6 +26,8 @@ class StudySphereFlowTests(unittest.TestCase):
         with self.app.app_context():
             db.drop_all()
             db.create_all()
+            from services.subscription_service import ensure_default_plans
+            ensure_default_plans()
         self.csrf = self._csrf(self.client, "/register")
         response = self.client.post("/register", data={
             "csrf_token": self.csrf,
