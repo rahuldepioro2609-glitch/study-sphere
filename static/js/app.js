@@ -41,6 +41,30 @@
       skinDrop.hidden = true;
     }
   });
+
+  // PWA Service Worker & 1-Tap Install App prompt
+  if ("serviceWorker" in navigator) {
+    window.addEventListener("load", () => {
+      navigator.serviceWorker.register("/sw.js").catch(() => {});
+    });
+  }
+  let deferredInstallPrompt = null;
+  const pwaInstallBtn = document.getElementById("pwaInstallBtn");
+  window.addEventListener("beforeinstallprompt", (e) => {
+    e.preventDefault();
+    deferredInstallPrompt = e;
+    if (pwaInstallBtn) pwaInstallBtn.hidden = false;
+  });
+  pwaInstallBtn?.addEventListener("click", async () => {
+    if (!deferredInstallPrompt) return;
+    deferredInstallPrompt.prompt();
+    try { await deferredInstallPrompt.userChoice; } catch {}
+    deferredInstallPrompt = null;
+    pwaInstallBtn.hidden = true;
+  });
+  window.addEventListener("appinstalled", () => {
+    if (pwaInstallBtn) pwaInstallBtn.hidden = true;
+  });
   document.getElementById("menuToggle")?.addEventListener("click", () => {
     document.getElementById("sidebar")?.classList.toggle("open");
   });

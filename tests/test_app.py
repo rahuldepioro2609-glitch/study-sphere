@@ -1140,6 +1140,18 @@ class StudySphereFlowTests(unittest.TestCase):
         with self.app.app_context():
             self.assertIsNone(db.session.get(DoubtSnap, snap_id))
 
+    def test_pwa_manifest_and_service_worker(self):
+        m_resp = self.client.get("/manifest.json")
+        self.assertEqual(m_resp.status_code, 200)
+        manifest = json.loads(m_resp.data.decode("utf-8"))
+        self.assertEqual(manifest["short_name"], "StudySphere")
+        self.assertEqual(manifest["display"], "standalone")
+
+        sw_resp = self.client.get("/sw.js")
+        self.assertEqual(sw_resp.status_code, 200)
+        self.assertEqual(sw_resp.headers.get("Service-Worker-Allowed"), "/")
+        self.assertIn(b"CACHE_NAME", sw_resp.data)
+
 
 if __name__ == "__main__":
     unittest.main()
