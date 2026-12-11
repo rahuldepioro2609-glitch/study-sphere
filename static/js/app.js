@@ -76,6 +76,47 @@
   document.getElementById("menuToggle")?.addEventListener("click", () => toggleSidebar());
   document.getElementById("mobileNavMore")?.addEventListener("click", () => toggleSidebar());
   sidebarBackdrop?.addEventListener("click", () => toggleSidebar(false));
+
+  // Instant Nav Feedback + Touch-Start Prefetching for Fast App Switching
+  const progressBar = document.getElementById("navProgressBar");
+  const prefetchedUrls = new Set();
+  const prefetchUrl = (url) => {
+    if (!url || prefetchedUrls.has(url)) return;
+    try {
+      const parsed = new URL(url, window.location.origin);
+      if (parsed.origin !== window.location.origin || parsed.pathname === window.location.pathname) return;
+      prefetchedUrls.add(url);
+      const link = document.createElement("link");
+      link.rel = "prefetch";
+      link.as = "document";
+      link.href = parsed.href;
+      document.head.appendChild(link);
+    } catch {}
+  };
+  const triggerNavStart = (el) => {
+    if (progressBar) {
+      progressBar.classList.remove("done");
+      progressBar.classList.add("active");
+    }
+    if (el && el.closest(".mobile-bottom-nav")) {
+      document.querySelectorAll(".mobile-bottom-nav a").forEach((a) => a.classList.remove("active"));
+      el.classList.add("active");
+    }
+    if (el && el.closest(".sidebar")) toggleSidebar(false);
+  };
+  document.querySelectorAll(".mobile-bottom-nav a, .side-nav a, .side-bottom a").forEach((a) => {
+    const href = a.getAttribute("href");
+    if (!href || href.startsWith("#")) return;
+    a.addEventListener("touchstart", () => prefetchUrl(href), { passive: true });
+    a.addEventListener("pointerenter", () => prefetchUrl(href), { passive: true });
+    a.addEventListener("click", (e) => {
+      if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || a.target === "_blank") return;
+      triggerNavStart(a);
+    });
+  });
+  window.addEventListener("pageshow", () => {
+    if (progressBar) progressBar.classList.remove("active", "done");
+  });
   document.querySelectorAll(".flash").forEach((item) => {
     window.setTimeout(() => item.classList.add("flash-out"), 5500);
   });
@@ -529,12 +570,21 @@ function initFocusTimer(config) {
     }
   }
   if (notifBtn) {
-    fetchNotifications();
+    const lastNotifCheck = Number(sessionStorage.getItem("ss_notif_ts") || 0);
+    if (Date.now() - lastNotifCheck > 60000) {
+      window.setTimeout(() => {
+        sessionStorage.setItem("ss_notif_ts", String(Date.now()));
+        fetchNotifications();
+      }, 1800);
+    }
     notifBtn.addEventListener("click", (e) => {
       e.stopPropagation();
       if (!notifDrop) return;
       notifDrop.hidden = !notifDrop.hidden;
-      if (!notifDrop.hidden) fetchNotifications();
+      if (!notifDrop.hidden) {
+        sessionStorage.setItem("ss_notif_ts", String(Date.now()));
+        fetchNotifications();
+      }
     });
     document.addEventListener("click", (e) => {
       if (notifDrop && !notifDrop.hidden && !notifDrop.contains(e.target) && e.target !== notifBtn) {

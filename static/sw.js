@@ -1,12 +1,17 @@
-const CACHE_NAME = "studysphere-static-v1";
+const CACHE_NAME = "studysphere-static-v2";
 const STATIC_ASSETS = [
   "/manifest.json",
-  "/static/images/icons/icon-192.svg",
-  "/static/images/icons/icon-512.svg",
+  "/static/images/icons/icon-192.png",
+  "/static/images/icons/icon-512.png",
   "/static/images/illustrations/hero-student.svg",
   "/static/images/illustrations/focus-sprout.svg",
   "/static/images/illustrations/empty-desk.svg",
 ];
+const CACHEABLE_CDN_HOSTS = new Set([
+  "cdn.jsdelivr.net",
+  "fonts.googleapis.com",
+  "fonts.gstatic.com",
+]);
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
@@ -28,24 +33,25 @@ self.addEventListener("fetch", (event) => {
   const req = event.request;
   if (req.method !== "GET") return;
   const url = new URL(req.url);
-  if (url.origin !== self.location.origin) return;
 
-  // Cache-first with background refresh for static assets only
-  if (url.pathname.startsWith("/static/")) {
+  // Cache-first for local static assets & external CDN libs (Bootstrap, Chart.js, Google Fonts)
+  if ((url.origin === self.location.origin && url.pathname.startsWith("/static/")) || CACHEABLE_CDN_HOSTS.has(url.hostname)) {
     event.respondWith(
       caches.match(req).then((cached) => {
-        const fetched = fetch(req).then((resp) => {
-          if (resp && resp.ok) {
+        if (cached) return cached;
+        return fetch(req).then((resp) => {
+          if (resp && (resp.ok || resp.type === "opaque")) {
             const clone = resp.clone();
             caches.open(CACHE_NAME).then((cache) => cache.put(req, clone));
           }
           return resp;
         }).catch(() => cached);
-        return cached || fetched;
       })
     );
     return;
   }
+
+  if (url.origin !== self.location.origin) return;
 
   // Network-first for dynamic HTML/API routes (preserves live auth & CSRF)
   event.respondWith(
