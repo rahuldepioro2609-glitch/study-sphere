@@ -33,6 +33,19 @@ DEFAULT_PLANS = [
         ],
     },
     {
+        "code": "trial",
+        "name": "7-Day Pro Trial",
+        "price": 2,
+        "billing_interval": "7 days",
+        "duration_days": 7,
+        "features": [
+            "Full StudySphere Pro access for 7 days at just ₹2",
+            "Unlimited AI Mentors (Rushda, Priyanka, Deepika, Deepali)",
+            "Unlimited AI Doubt Snap, Quizzes & Exam Packs",
+            "No auto-debit — renew manually after 7 days",
+        ],
+    },
+    {
         "code": "monthly",
         "name": "Monthly Premium",
         "price": 120,
@@ -400,6 +413,20 @@ def is_valid_utr(utr):
     return digit_count >= 10
 
 
+def has_used_trial(user_id):
+    trial_plan = SubscriptionPlan.query.filter_by(code="trial").first()
+    if not trial_plan:
+        return False
+    existing = (
+        UserSubscription.query.filter(
+            UserSubscription.user_id == user_id,
+            UserSubscription.plan_id == trial_plan.id,
+            UserSubscription.status.in_(("ACTIVE", "EXPIRED", "CANCELLED", "PENDING")),
+        ).first()
+    )
+    return existing is not None
+
+
 def get_user_subscription_state(user_id):
     """Return authoritative server-side subscription state, auto-expiring overdue plans."""
     now = utcnow()
@@ -422,7 +449,7 @@ def get_user_subscription_state(user_id):
             "plan_name": active_sub.plan.name,
             "price": active_sub.plan.price,
             "billing_interval": active_sub.plan.billing_interval,
-            "is_premium": active_sub.plan.code in ("monthly", "yearly"),
+            "is_premium": active_sub.plan.code in ("trial", "monthly", "yearly"),
             "is_yearly": active_sub.plan.code == "yearly",
             "starts_at": _as_utc(active_sub.starts_at),
             "expires_at": expires,
@@ -461,8 +488,11 @@ def get_user_subscription_state(user_id):
 
 def submit_upi_utr_payment(user, plan, raw_utr, payer_upi="", coupon_code=""):
     """Record a UPI payment with UTR number (and optional coupon discount) for verification."""
-    if not plan or plan.code not in ("monthly", "yearly") or plan.price <= 0:
-        return False, "Select a valid paid plan (Monthly or Yearly).", None
+    if not plan or plan.code not in ("trial", "monthly", "yearly") or plan.price <= 0:
+        return False, "Select a valid paid plan (7-Day Trial, Monthly, or Yearly).", None
+
+    if plan.code == "trial" and has_used_trial(user.id):
+        return False, "You have already used your one-time ₹2 7-Day Pro Trial. Please choose Monthly or Yearly Pro.", None
 
     clean_utr = normalize_utr(raw_utr)
     if not is_valid_utr(clean_utr):

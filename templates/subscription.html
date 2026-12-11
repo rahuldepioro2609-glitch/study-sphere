@@ -24,40 +24,50 @@
   </div>
 </section>
 
+{% set default_code = 'trial' if (not trial_used and 'trial' in upi_plans) else 'yearly' %}
+{% set default_plan = upi_plans[default_code] %}
 <div class="sub-toggle-wrap">
   <div class="sub-toggle" role="tablist" aria-label="Billing highlight">
-    <button type="button" class="sub-toggle-btn" data-highlight="monthly">Monthly · ₹120/mo</button>
-    <button type="button" class="sub-toggle-btn active" data-highlight="yearly">Yearly · ₹600/yr <span>Save 58%</span></button>
+    {% if not trial_used %}
+    <button type="button" class="sub-toggle-btn {{ 'active' if default_code == 'trial' }}" data-highlight="trial">7-Day Trial · ₹2 <span>Demo</span></button>
+    {% endif %}
+    <button type="button" class="sub-toggle-btn" data-highlight="monthly">Monthly · ₹120</button>
+    <button type="button" class="sub-toggle-btn {{ 'active' if default_code == 'yearly' }}" data-highlight="yearly">Yearly · ₹600 <span>Save 58%</span></button>
   </div>
 </div>
 
 <div class="sub-pricing-grid">
   {% for plan in plans %}
   {% set is_current = (sub_state.plan_code == plan.code and (plan.code == 'free' or sub_state.is_premium)) %}
-  <article class="panel sub-plan-card {% if plan.code == 'yearly' %}sub-plan-featured{% endif %}" data-plan-card="{{ plan.code }}">
-    {% if plan.code == 'yearly' %}
+  <article class="panel sub-plan-card {% if plan.code == default_code %}sub-plan-featured{% endif %}" data-plan-card="{{ plan.code }}">
+    {% if plan.code == 'trial' %}
+    <div class="sub-best-value sub-trial-pill">🎁 7-DAY PRO DEMO</div>
+    {% elif plan.code == 'yearly' %}
     <div class="sub-best-value">★ BEST VALUE</div>
     {% endif %}
     <div class="sub-plan-head">
       <div class="sub-plan-icon {{ plan.code }}">
-        {% if plan.code == 'free' %}🌱{% elif plan.code == 'monthly' %}⚡{% else %}👑{% endif %}
+        {% if plan.code == 'free' %}🌱{% elif plan.code == 'trial' %}🎁{% elif plan.code == 'monthly' %}⚡{% else %}👑{% endif %}
       </div>
       <div>
         <h2>{{ plan.name }}</h2>
         <p>
           {% if plan.code == 'free' %}Perfect to get started
+          {% elif plan.code == 'trial' %}Try all Pro features for 7 days
           {% elif plan.code == 'monthly' %}For focused, short-term learning
           {% else %}Best value for the whole year{% endif %}
         </p>
       </div>
-      {% if plan.code == 'yearly' %}<span class="sub-save-tag">Save 58%</span>{% endif %}
+      {% if plan.code == 'yearly' %}<span class="sub-save-tag">Save 58%</span>{% elif plan.code == 'trial' %}<span class="sub-save-tag">Just ₹2</span>{% endif %}
     </div>
 
     <div class="sub-price-row">
       <strong>₹{{ plan.price }}</strong>
-      <span>/ {{ 'forever' if plan.code == 'free' else ('month' if plan.code == 'monthly' else 'year') }}</span>
+      <span>/ {{ 'forever' if plan.code == 'free' else ('7 days' if plan.code == 'trial' else ('month' if plan.code == 'monthly' else 'year')) }}</span>
     </div>
-    {% if plan.code == 'yearly' %}
+    {% if plan.code == 'trial' %}
+    <div class="sub-price-sub">One-time ₹2 UPI demo for 7 days · No auto-debit · Renew manually after 7 days</div>
+    {% elif plan.code == 'yearly' %}
     <div class="sub-price-sub">Just <b>₹50 / month</b> · One-time UPI payment of ₹600 for 12 months (Save ₹840)</div>
     {% elif plan.code == 'monthly' %}
     <div class="sub-price-sub">One-time UPI payment of ₹120 for 30 days · No auto-debit</div>
@@ -70,15 +80,17 @@
       <button type="button" class="btn-outline wide" disabled>Your Current Plan</button>
       {% elif plan.code == 'free' %}
       <button type="button" class="btn-outline wide" disabled>Included Free Tier</button>
+      {% elif plan.code == 'trial' and trial_used %}
+      <button type="button" class="btn-outline wide" disabled>Trial Already Used</button>
       {% else %}
       <button type="button" class="btn-primary wide sub-upi-select-btn" data-plan="{{ plan.code }}">
-        {{ 'Pay ₹120 via UPI' if plan.code == 'monthly' else 'Pay ₹600 via UPI' }} →
+        {% if plan.code == 'trial' %}Start 7-Day Trial (₹2){% elif plan.code == 'monthly' %}Pay ₹120 via UPI{% else %}Pay ₹600 via UPI{% endif %} →
       </button>
       {% endif %}
     </div>
 
     <div class="sub-feat-title">
-      {% if plan.code == 'free' %}What you get:{% elif plan.code == 'monthly' %}Everything in Free, plus:{% else %}Everything in Monthly, plus:{% endif %}
+      {% if plan.code == 'free' %}What you get:{% elif plan.code == 'trial' %}7-Day Demo includes:{% elif plan.code == 'monthly' %}Everything in Free, plus:{% else %}Everything in Monthly, plus:{% endif %}
     </div>
     <ul class="sub-feat-list">
       {% for feat in plan.features %}
@@ -97,19 +109,22 @@
       <p>Scan the QR code or pay to our UPI ID using Google Pay, PhonePe, Paytm, or BHIM — then enter your 12-digit UTR number to verify.</p>
     </div>
     <div class="upi-plan-switch">
+      {% if not trial_used %}
+      <button type="button" class="upi-plan-pill {{ 'active' if default_code == 'trial' }}" data-upi-plan="trial">7-Day Trial · ₹2</button>
+      {% endif %}
       <button type="button" class="upi-plan-pill" data-upi-plan="monthly">Monthly · ₹120</button>
-      <button type="button" class="upi-plan-pill active" data-upi-plan="yearly">Yearly · ₹600</button>
+      <button type="button" class="upi-plan-pill {{ 'active' if default_code == 'yearly' }}" data-upi-plan="yearly">Yearly · ₹600</button>
     </div>
   </div>
 
   <div class="upi-pay-grid">
     <div class="upi-qr-box">
       <div class="upi-qr-frame">
-        <img id="upiQrImg" src="{{ upi_plans.yearly.qr_url }}" alt="StudySphere UPI QR Code" width="200" height="200">
+        <img id="upiQrImg" src="{{ default_plan.qr_url }}" alt="StudySphere UPI QR Code" width="200" height="200">
       </div>
       <div class="upi-amount-badge">
-        <small id="upiPlanLabel">Yearly Premium (365 days)</small>
-        <strong id="upiAmountText">₹600</strong>
+        <small id="upiPlanLabel">{{ default_plan.name }} ({{ default_plan.duration_days }} days)</small>
+        <strong id="upiAmountText">₹{{ default_plan.price }}</strong>
       </div>
       <div class="upi-id-row">
         <div>
@@ -121,19 +136,19 @@
       <div class="upi-direct-pay-wrap">
         <small class="upi-direct-pay-label">DIRECT PAY (1-TAP ON MOBILE)</small>
         <div class="upi-gateway-grid">
-          <a id="payPhonePeBtn" href="{{ upi_plans.yearly.intent|replace('upi://pay?', 'phonepe://pay?') }}" class="upi-gw-btn upi-gw-phonepe">
+          <a id="payPhonePeBtn" href="{{ default_plan.intent|replace('upi://pay?', 'phonepe://pay?') }}" class="upi-gw-btn upi-gw-phonepe">
             <span class="upi-gw-badge">Pe</span>
             <span>PhonePe</span>
           </a>
-          <a id="payPaytmBtn" href="{{ upi_plans.yearly.intent|replace('upi://pay?', 'paytmmp://pay?') }}" class="upi-gw-btn upi-gw-paytm">
+          <a id="payPaytmBtn" href="{{ default_plan.intent|replace('upi://pay?', 'paytmmp://pay?') }}" class="upi-gw-btn upi-gw-paytm">
             <span class="upi-gw-badge">Pay</span>
             <span>Paytm</span>
           </a>
-          <a id="payGpayBtn" href="{{ upi_plans.yearly.intent|replace('upi://pay?', 'tez://upi/pay?') }}" class="upi-gw-btn upi-gw-gpay">
+          <a id="payGpayBtn" href="{{ default_plan.intent|replace('upi://pay?', 'tez://upi/pay?') }}" class="upi-gw-btn upi-gw-gpay">
             <span class="upi-gw-badge">G</span>
             <span>GPay</span>
           </a>
-          <a id="upiDeepLink" href="{{ upi_plans.yearly.intent }}" class="upi-gw-btn upi-gw-other">
+          <a id="upiDeepLink" href="{{ default_plan.intent }}" class="upi-gw-btn upi-gw-other">
             <span class="upi-gw-badge">₹</span>
             <span>Any UPI</span>
           </a>
@@ -154,10 +169,10 @@
       </div>
       <form id="upiUtrForm" method="post" action="{{ url_for('subscription.submit_utr') }}" class="form-stack">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-        <input type="hidden" id="upiPlanInput" name="plan_code" value="yearly">
+        <input type="hidden" id="upiPlanInput" name="plan_code" value="{{ default_code }}">
         <input type="hidden" id="appliedCouponInput" name="coupon_code" value="">
         <label>Selected Plan
-          <input id="upiPlanReadonly" type="text" value="Yearly Premium — ₹600 (365 days)" readonly>
+          <input id="upiPlanReadonly" type="text" value="{{ default_plan.name }} — ₹{{ default_plan.price }} ({{ default_plan.duration_days }} days)" readonly>
         </label>
         <label>12-Digit UPI UTR / Reference Number *
           <input id="utrNumberInput" name="utr_number" type="text" required minlength="12" maxlength="22" pattern="[A-Za-z0-9\s\-]{12,26}" placeholder="e.g. 434512345678" autocomplete="off">
@@ -382,7 +397,8 @@
     }
   }
 
-  if (upiPlans.yearly?.intent) syncDirectPayLinks(upiPlans.yearly.intent);
+  const initialPlan = upiPlans[planInput?.value] || upiPlans.yearly;
+  if (initialPlan?.intent) syncDirectPayLinks(initialPlan.intent);
 
   document.querySelectorAll(".sub-toggle-btn").forEach((btn) => {
     btn.addEventListener("click", () => selectUpiPlan(btn.dataset.highlight, false));

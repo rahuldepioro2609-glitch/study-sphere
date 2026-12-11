@@ -17,6 +17,7 @@ from services.subscription_service import (
     ensure_default_plans,
     get_referral_summary,
     get_user_subscription_state,
+    has_used_trial,
     is_admin_user,
     submit_upi_utr_payment,
     validate_coupon,
@@ -48,7 +49,7 @@ def index():
             "features": feats,
         }
         plan_cards.append(card)
-        if p.code in ("monthly", "yearly"):
+        if p.code in ("trial", "monthly", "yearly"):
             intent = build_upi_intent(current_app.config, p, note_suffix=f"User {current_user.id}")
             qr_url = f"https://api.qrserver.com/v1/create-qr-code/?size=220x220&margin=10&data={quote(intent, safe='')}"
             upi_plans[p.code] = {
@@ -103,6 +104,7 @@ def index():
         pending_verifications=pending_verifications,
         referral_info=referral_info,
         referral_link=referral_link,
+        trial_used=has_used_trial(current_user.id),
     )
 
 
