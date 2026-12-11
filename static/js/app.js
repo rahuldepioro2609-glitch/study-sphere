@@ -65,9 +65,17 @@
   window.addEventListener("appinstalled", () => {
     if (pwaInstallBtn) pwaInstallBtn.hidden = true;
   });
-  document.getElementById("menuToggle")?.addEventListener("click", () => {
-    document.getElementById("sidebar")?.classList.toggle("open");
-  });
+  const sidebarEl = document.getElementById("sidebar");
+  const sidebarBackdrop = document.getElementById("sidebarBackdrop");
+  const toggleSidebar = (forceState) => {
+    if (!sidebarEl) return;
+    const isOpen = typeof forceState === "boolean" ? forceState : !sidebarEl.classList.contains("open");
+    sidebarEl.classList.toggle("open", isOpen);
+    sidebarBackdrop?.classList.toggle("open", isOpen);
+  };
+  document.getElementById("menuToggle")?.addEventListener("click", () => toggleSidebar());
+  document.getElementById("mobileNavMore")?.addEventListener("click", () => toggleSidebar());
+  sidebarBackdrop?.addEventListener("click", () => toggleSidebar(false));
   document.querySelectorAll(".flash").forEach((item) => {
     window.setTimeout(() => item.classList.add("flash-out"), 5500);
   });
@@ -465,7 +473,7 @@ function initFocusTimer(config) {
     drawer.hidden = !drawer.hidden;
     if (!drawer.hidden) {
       ensureHistory();
-      drawerInput?.focus();
+      if (window.innerWidth > 800) drawerInput?.focus();
     }
   });
   closeDepali?.addEventListener("click", () => { if (drawer) drawer.hidden = true; });
