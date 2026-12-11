@@ -118,7 +118,27 @@
         </div>
         <button type="button" id="copyUpiBtn" class="btn-outline btn-small">Copy UPI ID</button>
       </div>
-      <a id="upiDeepLink" href="{{ upi_plans.yearly.intent }}" class="btn-outline wide">Open in UPI App (GPay / PhonePe / Paytm) ↗</a>
+      <div class="upi-direct-pay-wrap">
+        <small class="upi-direct-pay-label">DIRECT PAY (1-TAP ON MOBILE)</small>
+        <div class="upi-gateway-grid">
+          <a id="payPhonePeBtn" href="{{ upi_plans.yearly.intent|replace('upi://pay?', 'phonepe://pay?') }}" class="upi-gw-btn upi-gw-phonepe">
+            <span class="upi-gw-badge">Pe</span>
+            <span>PhonePe</span>
+          </a>
+          <a id="payPaytmBtn" href="{{ upi_plans.yearly.intent|replace('upi://pay?', 'paytmmp://pay?') }}" class="upi-gw-btn upi-gw-paytm">
+            <span class="upi-gw-badge">Pay</span>
+            <span>Paytm</span>
+          </a>
+          <a id="payGpayBtn" href="{{ upi_plans.yearly.intent|replace('upi://pay?', 'tez://upi/pay?') }}" class="upi-gw-btn upi-gw-gpay">
+            <span class="upi-gw-badge">G</span>
+            <span>GPay</span>
+          </a>
+          <a id="upiDeepLink" href="{{ upi_plans.yearly.intent }}" class="upi-gw-btn upi-gw-other">
+            <span class="upi-gw-badge">₹</span>
+            <span>Any UPI</span>
+          </a>
+        </div>
+      </div>
     </div>
 
     <div class="upi-utr-box">
@@ -301,6 +321,9 @@
   const planLabel = document.getElementById("upiPlanLabel");
   const amountText = document.getElementById("upiAmountText");
   const deepLink = document.getElementById("upiDeepLink");
+  const payPhonePeBtn = document.getElementById("payPhonePeBtn");
+  const payPaytmBtn = document.getElementById("payPaytmBtn");
+  const payGpayBtn = document.getElementById("payGpayBtn");
   const planInput = document.getElementById("upiPlanInput");
   const planReadonly = document.getElementById("upiPlanReadonly");
   const utrInput = document.getElementById("utrNumberInput");
@@ -317,6 +340,14 @@
     toast.className = "sub-toast" + (isError ? " error" : "");
     toast.hidden = false;
     window.setTimeout(() => { toast.hidden = true; }, 5000);
+  }
+
+  function syncDirectPayLinks(intent) {
+    if (!intent) return;
+    if (deepLink) deepLink.href = intent;
+    if (payPhonePeBtn) payPhonePeBtn.href = intent.replace("upi://pay?", "phonepe://pay?");
+    if (payPaytmBtn) payPaytmBtn.href = intent.replace("upi://pay?", "paytmmp://pay?");
+    if (payGpayBtn) payGpayBtn.href = intent.replace("upi://pay?", "tez://upi/pay?");
   }
 
   function clearAppliedCoupon(keepInput = false) {
@@ -342,14 +373,16 @@
     if (qrImg) qrImg.src = plan.qr_url;
     if (planLabel) planLabel.textContent = `${plan.name} (${plan.duration_days} days)`;
     if (amountText) amountText.textContent = `₹${plan.price}`;
-    if (deepLink) deepLink.href = plan.intent;
+    syncDirectPayLinks(plan.intent);
     if (planInput) planInput.value = plan.code;
     if (planReadonly) planReadonly.value = `${plan.name} — ₹${plan.price} (${plan.duration_days} days)`;
     if (shouldScroll && payCard) {
       payCard.scrollIntoView({behavior: "smooth", block: "start"});
-      if (utrInput) window.setTimeout(() => utrInput.focus(), 450);
+      if (utrInput && window.innerWidth > 800) window.setTimeout(() => utrInput.focus(), 450);
     }
   }
+
+  if (upiPlans.yearly?.intent) syncDirectPayLinks(upiPlans.yearly.intent);
 
   document.querySelectorAll(".sub-toggle-btn").forEach((btn) => {
     btn.addEventListener("click", () => selectUpiPlan(btn.dataset.highlight, false));
@@ -378,7 +411,7 @@
         if (res.ok && data.valid) {
           if (appliedCouponInput) appliedCouponInput.value = data.code;
           if (qrImg) qrImg.src = data.qr_url;
-          if (deepLink) deepLink.href = data.intent;
+          syncDirectPayLinks(data.intent);
           if (amountText) amountText.textContent = `₹${data.final_price}`;
           const plan = upiPlans[planCode] || upiPlans.yearly;
           if (planReadonly && plan) {

@@ -1064,6 +1064,20 @@ html,body{touch-action:manipulation;overscroll-behavior-y:contain;-webkit-tap-hi
   .mobile-bottom-nav a.active{color:var(--purple);background:var(--lavender)}
 }
 
+/* === Direct UPI App Buttons (PhonePe / Paytm / GPay · v27) === */
+.upi-direct-pay-wrap{width:100%;display:grid;gap:8px;text-align:left}
+.upi-direct-pay-label{display:block;font-size:10px;font-weight:800;letter-spacing:.9px;color:var(--muted);text-align:center}
+.upi-gateway-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;width:100%}
+.upi-gw-btn{display:flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:10px 12px;border-radius:12px;font-size:13px;font-weight:700;color:#fff;text-decoration:none;transition:transform .15s,filter .15s}
+.upi-gw-btn:hover,.upi-gw-btn:active{color:#fff;transform:translateY(-1px);filter:brightness(1.06)}
+.upi-gw-badge{width:24px;height:24px;border-radius:7px;background:rgba(255,255,255,.22);display:grid;place-items:center;font-size:11px;font-weight:800;flex-shrink:0}
+.upi-gw-phonepe{background:linear-gradient(135deg,#5f259f,#7c3aed)}
+.upi-gw-paytm{background:linear-gradient(135deg,#002970,#0099e5)}
+.upi-gw-gpay{background:linear-gradient(135deg,#1a73e8,#2563eb)}
+.upi-gw-other{background:var(--surface);color:var(--text);border:1.5px solid var(--line)}
+.upi-gw-other:hover,.upi-gw-other:active{color:var(--purple);border-color:var(--purple)}
+.upi-gw-other .upi-gw-badge{background:var(--lavender);color:var(--purple)}
+
 
 
 
