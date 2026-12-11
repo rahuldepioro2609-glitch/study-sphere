@@ -1048,7 +1048,7 @@ html,body{touch-action:manipulation;overscroll-behavior-y:contain;-webkit-tap-hi
   .page-content{padding:16px 14px calc(132px + env(safe-area-inset-bottom))}
   .panel{padding:16px;border-radius:16px}
   .depali-chat-panel{min-height:auto}
-  .depali-messages{padding:14px;max-height:50dvh}
+  .depali-messages{padding:14px;max-height:46vh;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
   .depali-bubble{max-width:92%}
   .depali-input-bar{padding:10px 12px;gap:8px}
   .depali-input-bar input{min-width:0;min-height:42px}
@@ -1058,9 +1058,13 @@ html,body{touch-action:manipulation;overscroll-behavior-y:contain;-webkit-tap-hi
   .mentor-card{padding:12px 8px}
   .mentor-avatar-ring{width:56px;height:56px}
 
-  .depali-widget{right:14px;bottom:calc(72px + env(safe-area-inset-bottom));z-index:92}
+  body.chat-drawer-open{overflow:hidden!important}
+  .depali-backdrop{position:fixed;inset:0;background:rgba(15,23,42,.45);z-index:94}
+  .depali-backdrop[hidden]{display:none}
+  .depali-widget{right:14px;bottom:calc(72px + env(safe-area-inset-bottom));z-index:95}
   .depali-fab{padding:5px 13px 5px 5px;font-size:12px}
-  .depali-drawer{position:fixed;left:10px;right:10px;bottom:calc(72px + env(safe-area-inset-bottom));width:auto;height:min(72dvh,500px);max-height:calc(100dvh - 140px);border-radius:20px;z-index:96}
+  .depali-drawer{position:fixed;left:10px;right:10px;top:calc(64px + env(safe-area-inset-top));bottom:calc(72px + env(safe-area-inset-bottom));width:auto;height:auto;max-height:none;border-radius:18px;z-index:96}
+  .depali-drawer-body{overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
 
   .mobile-bottom-nav{position:fixed;left:0;right:0;bottom:0;z-index:90;display:grid;grid-template-columns:repeat(5,1fr);align-items:center;background:var(--surface);border-top:1px solid var(--line);padding:6px 4px calc(6px + env(safe-area-inset-bottom));box-shadow:0 -4px 16px rgba(15,23,42,.08)}
   .mobile-bottom-nav a,.mobile-bottom-nav button{border:0;background:transparent;color:var(--muted);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;padding:5px 2px;border-radius:10px;font-size:10px;font-weight:700;text-decoration:none}

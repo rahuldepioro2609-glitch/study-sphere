@@ -2,7 +2,7 @@
 <html lang="en" data-theme="light" data-skin="forest">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover, interactive-widget=resizes-content">
   <meta name="csrf-token" content="{{ csrf_token() }}">
   <meta name="theme-color" content="#0f766e">
   <meta name="apple-mobile-web-app-capable" content="yes">
@@ -15,7 +15,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@500;600;700;800&display=swap" rel="stylesheet">
   <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
-  <link href="{{ url_for('static', filename='css/app.css', v='28') }}" rel="stylesheet">
+  <link href="{{ url_for('static', filename='css/app.css', v='29') }}" rel="stylesheet">
   {% block head %}{% endblock %}
 </head>
 <body>
@@ -289,6 +289,7 @@
 </div>
 
 {% if request.endpoint != 'assistant.index' %}
+<div class="depali-backdrop" id="depaliBackdrop" hidden></div>
 <div class="depali-widget" id="depaliWidget" data-active-key="{{ active_assistant.key }}" data-active-name="{{ active_assistant.name }}">
   <button type="button" class="depali-fab" id="depaliFab" aria-label="Open {{ active_assistant.title }}">
     <span class="depali-fab-avatar" aria-hidden="true">
@@ -336,8 +337,26 @@
   {% block public_content %}{% endblock %}
 </div>
 {% endif %}
+{% if request.endpoint in ('dashboard.index', 'analytics.index', 'syllabus.index', 'reports.index') %}
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
-<script src="{{ url_for('static', filename='js/app.js', v='12') }}"></script>
+{% endif %}
+<script src="{{ url_for('static', filename='js/app.js', v='13') }}"></script>
+{% if current_user.is_authenticated %}
+<script type="speculationrules">
+{
+  "prefetch": [{
+    "source": "list",
+    "urls": [
+      "{{ url_for('dashboard.index') }}",
+      "{{ url_for('assistant.index') }}",
+      "{{ url_for('doubt_snap.index') }}",
+      "{{ url_for('subscription.index') }}"
+    ],
+    "eagerness": "eager"
+  }]
+}
+</script>
+{% endif %}
 {% block scripts %}{% endblock %}
 </body>
 </html>

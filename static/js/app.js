@@ -509,15 +509,20 @@ function initFocusTimer(config) {
     }
   }
 
-  fab?.addEventListener("click", () => {
+  const depaliBackdrop = document.getElementById("depaliBackdrop");
+  const setDrawerOpen = (open) => {
     if (!drawer) return;
-    drawer.hidden = !drawer.hidden;
-    if (!drawer.hidden) {
+    drawer.hidden = !open;
+    if (depaliBackdrop) depaliBackdrop.hidden = !open;
+    document.body.classList.toggle("chat-drawer-open", open && window.innerWidth <= 800);
+    if (open) {
       ensureHistory();
       if (window.innerWidth > 800) drawerInput?.focus();
     }
-  });
-  closeDepali?.addEventListener("click", () => { if (drawer) drawer.hidden = true; });
+  };
+  fab?.addEventListener("click", () => setDrawerOpen(drawer ? drawer.hidden : false));
+  closeDepali?.addEventListener("click", () => setDrawerOpen(false));
+  depaliBackdrop?.addEventListener("click", () => setDrawerOpen(false));
 
   drawerForm?.addEventListener("submit", async (e) => {
     e.preventDefault();
